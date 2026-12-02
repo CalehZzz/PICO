@@ -1790,6 +1790,7 @@ body.discount-mode .sponsor-cta{display:none !important}
   display:flex;align-items:flex-end;gap:8px;padding:10px 12px 12px;
   border-top:1px solid rgba(17,24,39,.06);background:#fff;
 }
+.quote-attach-row{display:flex;align-items:center;gap:6px;flex:none}
 .quote-attach{
   flex:none;width:40px;height:40px;border-radius:12px;
   display:inline-flex;align-items:center;justify-content:center;
