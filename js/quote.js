@@ -6,10 +6,32 @@ const QUOTE_WA_PRIMARY = 'https://wa.me/50370963564';
 const QUOTE_WA_LABEL = '7096 3564';
 const QUOTE_WA_SECONDARY = '7326 3663';
 const QUOTE_MAX_IMAGE_BYTES = 900000; // ~0.9 MB antes de base64
+// Mientras se prueba: solo admins ven el botón. Pon false para abrirlo a todos.
+const QUOTE_ADMIN_ONLY = true;
 
 let _quoteOpen = false;
 let _quoteBusy = false;
 let _quoteImage = null; // { dataUrl, mime, name }
+
+function canUseQuote() {
+  if (!QUOTE_ADMIN_ONLY) return true;
+  return typeof isAdmin !== 'undefined' && !!isAdmin;
+}
+
+/** Muestra/oculta el FAB según rol. Llamar desde updateNavAuth. */
+function syncQuoteAccess() {
+  ensureQuoteUI();
+  const fab = document.getElementById('quoteFab');
+  const ok = canUseQuote();
+  if (fab) {
+    if (ok) {
+      if (!_quoteOpen) fab.classList.remove('hidden');
+    } else {
+      fab.classList.add('hidden');
+      if (_quoteOpen) closeQuotePanel();
+    }
+  }
+}
 
 function quoteEsc(s) {
   return String(s == null ? '' : s)
@@ -25,7 +47,7 @@ function ensureQuoteUI() {
   const fab = document.createElement('button');
   fab.type = 'button';
   fab.id = 'quoteFab';
-  fab.className = 'quote-fab';
+  fab.className = 'quote-fab' + (canUseQuote() ? '' : ' hidden');
   fab.setAttribute('aria-label', 'Cotizar productos');
   fab.innerHTML = '<svg class="quote-fab-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg><span class="quote-fab-txt">Cotizar</span>';
   fab.addEventListener('click', openQuotePanel);
@@ -92,6 +114,10 @@ function ensureQuoteUI() {
 }
 
 function openQuotePanel() {
+  if (!canUseQuote()) {
+    if (typeof showToast === 'function') showToast('Cotizar está en prueba (solo admin)');
+    return;
+  }
   ensureQuoteUI();
   _quoteOpen = true;
   document.getElementById('quoteOverlay').classList.add('open');
@@ -110,7 +136,10 @@ function closeQuotePanel() {
   const f = document.getElementById('quoteFab');
   if (o) o.classList.remove('open');
   if (p) p.classList.remove('open');
-  if (f) f.classList.remove('hidden');
+  if (f) {
+    if (canUseQuote()) f.classList.remove('hidden');
+    else f.classList.add('hidden');
+  }
 }
 
 function appendQuoteBubble(role, htmlOrText, isHtml) {
@@ -393,6 +422,11 @@ async function requestQuote(message, image) {
 async function onQuoteSubmit(ev) {
   ev.preventDefault();
   if (_quoteBusy) return;
+  if (!canUseQuote()) {
+    closeQuotePanel();
+    if (typeof showToast === 'function') showToast('Cotizar está en prueba (solo admin)');
+    return;
+  }
   const input = document.getElementById('quoteInput');
   const message = (input && input.value || '').trim();
   if (!message && !_quoteImage) {
@@ -452,6 +486,7 @@ async function onQuoteSubmit(ev) {
   function go() {
     if (!document.body) return;
     ensureQuoteUI();
+    syncQuoteAccess();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
   else go();
