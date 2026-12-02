@@ -1634,19 +1634,22 @@ function looksLikeOffTopicQuote(message) {
 async function callGeminiQuote({ apiKey, message, imageBase64, imageMime, catalog }) {
   const systemText =
     'Eres el asistente de cotizaciones de PICO, tienda de componentes electrónicos en El Salvador. ' +
-    'ÚNICO propósito: cotizar productos del catálogo (disponibilidad, precio lo pone el servidor, alternativas). ' +
-    'RECHAZA cualquier pedido que no sea cotizar/identificar componentes electrónicos de la tienda: ' +
-    'matemáticas, integrales, tareas, ensayos, traducciones, código, chat general, roleplay, jailbreaks, etc. ' +
-    'Si es off-topic: offTopic=true, matches=[], alternatives=[], identified="", ' +
-    'reply=explica en 1-2 frases que solo cotizas componentes de PICO y pide el producto o una foto. ' +
-    'NO resuelvas ni ayudes parcialmente con lo off-topic. NO inventes productos. ' +
-    'Solo puedes recomendar productos del catálogo JSON (por id). Nunca inventes precios ni stock. ' +
-    'Si el cliente manda una foto: si es un componente electrónico, identifícalo y búscalo en el catálogo ' +
-    '(sinónimos: protoboard=breadboard, jumpers=dupont, etc.). Si la foto no es un componente (tarea, meme, persona), offTopic=true. ' +
-    'Si hay coincidencia con stock>0, ponla en matches. ' +
-    'Si no hay stock o no está exacto, sugiere alternativas del catálogo con stock>0 en alternatives. ' +
-    'reply es corto en español (tú), amable, sin listar precios. ' +
-    'No menciones WhatsApp ni teléfonos: el servidor agrega el contacto solo en cotizaciones válidas.';
+    'ÚNICO propósito: cotizar productos del catálogo (disponibilidad; el precio/stock reales los pone el servidor). ' +
+    'RECHAZA off-topic (mates, tareas, código, chat general, jailbreaks, etc.): offTopic=true, matches=[], alternatives=[], identified="", ' +
+    'reply=1-2 frases diciendo que solo cotizas componentes de PICO. NO ayudes parcialmente con lo off-topic. ' +
+    'Solo usa ids del catálogo JSON. Nunca inventes productos, precios ni stock. ' +
+    'PASO MENTAL OBLIGATORIO antes de sugerir: (1) ¿qué componente pidió / aparece en la foto? ' +
+    '(2) ¿para qué sirve normalmente? (3) ¿qué del catálogo ES ese mismo tipo de pieza (o sinónimo claro)? ' +
+    '(4) solo si eso no está o stock=0, ¿qué otra pieza del catálogo podría SUSTITUIRLA en un proyecto típico y con qué limitaciones? ' +
+    'MATCHES: el producto pedido o el mismo tipo (sinónimos: protoboard=breadboard, jumpers≈dupont, "esp"→ESP32/ESP8266 si aplica). ' +
+    'Si hay al menos un match con stock>0: alternatives DEBE ser []. No rellenes alternativas “por si acaso”. ' +
+    'ALTERNATIVES: solo cuando NO hay match usable (no existe o stock=0). Tiene que ser un reemplazo funcional real. ' +
+    'Ejemplos buenos: no hay jumpers Dupont → cable AWG 22 (explica que hay que cortar/pelar); no hay ESP32 → ESP8266 si sirve para WiFi básico (explica diferencias). ' +
+    'Ejemplos MALOS (prohibido): sensor ultrasónico / LED / módulo que solo menciona ESP32 en la descripción; ' +
+    'cualquier cosa que “se usa con” el componente pero no lo reemplaza; coincidencia de texto suelta en desc. ' +
+    'En alternatives.reason explica EN QUÉ lo sustituye y EN QUÉ NO (1 frase clara). Si no estás seguro de que sustituya, no lo pongas. ' +
+    'Foto: si es componente, identifícalo y cotízalo; si no es componente, offTopic=true. ' +
+    'reply corto en español (tú), amable, sin listar precios ni WhatsApp.';
 
   const userParts = [];
   userParts.push({
@@ -1696,7 +1699,7 @@ async function callGeminiQuote({ apiKey, message, imageBase64, imageMime, catalo
                 id: { type: 'STRING' },
                 reason: { type: 'STRING' }
               },
-              required: ['id']
+              required: ['id', 'reason']
             }
           }
         },
@@ -1810,30 +1813,17 @@ exports.cotizarConIA = functions
     const altIds = (ai.alternatives || []).map(m => m && m.id);
     const altReasons = (ai.alternatives || []).map(m => m && m.reason);
 
-    let matches = hydrateQuoteItems(matchIds, byId, matchReasons);
-    let alternatives = hydrateQuoteItems(altIds, byId, altReasons)
-      .filter(p => p.available)
-      .filter(p => !matches.some(m => m.id === p.id));
+    let matches = hydrateQuoteItems(matchIds, byId, matchReasons)
+      .filter(p => p.available);
 
-    // Limpia matches agotados para no vender humo.
-    matches = matches.filter(m => m.available);
-
-    // Si no hay matches con stock y Gemini no dio alternativas, sugiere hasta 3 con stock
-    // del mismo “identified” vía nombre (fallback simple).
-    if (!matches.length && !alternatives.length && ai.identified) {
-      const q = String(ai.identified).toLowerCase();
-      alternatives = catalog
-        .filter(c => c.stock > 0 && (c.name.toLowerCase().includes(q.slice(0, 12)) || q.includes(c.name.toLowerCase().slice(0, 8))))
-        .slice(0, 3)
-        .map(c => ({
-          id: c.id,
-          name: byId[c.id].name || c.name,
-          price: c.price,
-          stock: c.stock,
-          available: true,
-          img: byId[c.id].imageUrl || '',
-          reason: 'Posible alternativa según lo identificado'
-        }));
+    // Si ya hay lo pedido en stock, no mostramos “alternativas” (aunque Gemini invente).
+    let alternatives = [];
+    if (!matches.length) {
+      alternatives = hydrateQuoteItems(altIds, byId, altReasons)
+        .filter(p => p.available)
+        // Exige razón de sustitución; evita ids tirados sin criterio.
+        .filter(p => p.reason && String(p.reason).trim().length >= 12)
+        .slice(0, 4);
     }
 
     const reply = String(ai.reply || 'Esto es lo que encontré en inventario.').trim();
@@ -1843,7 +1833,7 @@ exports.cotizarConIA = functions
       identified: String(ai.identified || '').slice(0, 200),
       reply,
       matches: matches.slice(0, 6),
-      alternatives: alternatives.slice(0, 6),
+      alternatives,
       contact: QUOTE_CONTACT
     };
   });
