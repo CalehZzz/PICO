@@ -1596,6 +1596,111 @@ function hydrateQuoteItems(ids, byId, reasons) {
   return out;
 }
 
+function quoteNormName(name) {
+  return String(name || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\bprotoboard\b/g, 'breadboard')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Clave de familia de variantes (talla/color/pack).
+ * "Breadboard Grande" y "Breadboard Pequeña" → misma clave.
+ * "LED Rojo" y "LED Azul" → misma clave.
+ * No junta modelos distintos (LM224 ≠ LM324; Arduino Uno ≠ Nano).
+ */
+function quoteFamilyKey(name) {
+  return quoteNormName(name)
+    .replace(/\b(grande|pequena|pequeno|mediano|mediana|chico|chica|corto|corta|largo|larga|small|large|mini|max)\b/g, ' ')
+    .replace(/\b(rojo|roja|azul|verde|amarillo|amarilla|blanco|blanca|negro|negra|naranja|violeta|rosa|gris|transparente)\b/g, ' ')
+    .replace(/\b(pack|set|kit)\b/g, ' ')
+    .replace(/\bx\d+\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function quoteSingular(term) {
+  const t = String(term || '');
+  if (t.length < 4) return t;
+  if (t.endsWith('es') && t.length > 5) return t.slice(0, -2);
+  if (t.endsWith('s')) return t.slice(0, -1);
+  return t;
+}
+
+function pushHydratedCatalogItem(out, have, catalogItem, byId) {
+  if (!catalogItem || have.has(catalogItem.id) || !(catalogItem.stock > 0)) return;
+  const d = byId[catalogItem.id];
+  if (!d) return;
+  have.add(catalogItem.id);
+  out.push({
+    id: catalogItem.id,
+    name: d.name || catalogItem.name,
+    price: catalogItem.price,
+    stock: catalogItem.stock,
+    available: true,
+    img: d.imageUrl || '',
+    reason: ''
+  });
+}
+
+/** Completa tallas/colores/packs de la misma familia que Gemini ya eligió. */
+function expandFamilyMatches(matches, catalog, byId) {
+  if (!matches || !matches.length) return matches || [];
+  const have = new Set(matches.map((m) => m.id));
+  const keys = new Set(
+    matches.map((m) => quoteFamilyKey(m.name)).filter((k) => k && k.length >= 3)
+  );
+  if (!keys.size) return matches;
+  const out = matches.slice();
+  catalog.forEach((c) => {
+    const key = quoteFamilyKey(c && c.name);
+    if (!key || !keys.has(key)) return;
+    pushHydratedCatalogItem(out, have, c, byId);
+  });
+  return out;
+}
+
+/**
+ * Si el cliente pide un tipo genérico ("breadboards", "leds", "arduinos")
+ * y Gemini ya trajo al menos un match de ese tipo, agrega el resto con stock
+ * cuyo nombre contiene ese término (cualquier producto, no solo breadboards).
+ */
+function expandQueryTypeMatches(matches, catalog, byId, message) {
+  if (!matches || !matches.length) return matches || [];
+  const stop = {
+    el: 1, la: 1, los: 1, las: 1, un: 1, una: 1, de: 1, del: 1, y: 1, o: 1, que: 1,
+    me: 1, mi: 1, tienen: 1, tiene: 1, hay: 1, quiero: 1, necesito: 1, precio: 1,
+    cuanto: 1, cuesta: 1, por: 1, para: 1, favor: 1, hola: 1, stock: 1, modelo: 1
+  };
+  const synonyms = { protoboard: 'breadboard', breadboard: 'protoboard', jumpers: 'dupont', dupont: 'jumper' };
+  const raw = quoteNormName(message).split(/\s+/).filter(Boolean);
+  const terms = [];
+  raw.forEach((t) => {
+    if (t.length < 3 || stop[t]) return;
+    const base = quoteSingular(t);
+    terms.push(base);
+    if (synonyms[base]) terms.push(synonyms[base]);
+  });
+  if (!terms.length) return matches;
+
+  const have = new Set(matches.map((m) => m.id));
+  const out = matches.slice();
+  terms.forEach((term) => {
+    const re = new RegExp('\\b' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b');
+    const germane = matches.some((m) => re.test(quoteNormName(m.name)));
+    if (!germane) return;
+    catalog.forEach((c) => {
+      if (!c || !re.test(quoteNormName(c.name))) return;
+      pushHydratedCatalogItem(out, have, c, byId);
+    });
+  });
+  return out;
+}
+
 const QUOTE_OFFTOPIC_REPLY =
   'Solo puedo ayudarte a cotizar componentes electrónicos de PICO (stock, precio y alternativas). ' +
   'No resuelvo tareas, matemáticas, código ni otras consultas fuera de la tienda. ' +
@@ -1641,8 +1746,13 @@ async function callGeminiQuote({ apiKey, message, imageBase64, imageMime, catalo
     'PASO MENTAL OBLIGATORIO antes de sugerir: (1) ¿qué componente pidió / aparece en la foto? ' +
     '(2) ¿para qué sirve normalmente? (3) ¿qué del catálogo ES ese mismo tipo de pieza (o sinónimo claro)? ' +
     '(4) solo si eso no está o stock=0, ¿qué otra pieza del catálogo podría SUSTITUIRLA en un proyecto típico y con qué limitaciones? ' +
-    'MATCHES: solo el mismo modelo / mismo tipo exacto del catálogo (sinónimos: protoboard=breadboard, jumpers≈dupont, "esp"→ESP32/ESP8266). ' +
-    'Un LM324 NO es match de un LM224N: eso va en alternatives. ' +
+    'MATCHES: el mismo producto o la misma familia que el cliente pidió ' +
+    '(sinónimos: protoboard=breadboard, jumpers≈dupont, "esp"→ESP32 y/o ESP8266 si aplica). ' +
+    'REGLA DE VARIANTES (aplica a TODO el catálogo, no solo un producto): si hay varias ' +
+    'tallas, colores, packs o modelos de la misma línea (ej. Breadboard Grande + Pequeña, ' +
+    'LED Rojo + LED Azul, Arduino Uno + Nano cuando piden “arduino”), incluye TODAS las ' +
+    'que tengan stock>0 en matches. Nunca te quedes con una sola si hay más del mismo tipo. ' +
+    'Un LM324 NO es match de un LM224N: eso va en alternatives (modelo distinto, no variante). ' +
     'Si hay al menos un match con stock>0: alternatives DEBE ser []. No rellenes alternativas “por si acaso”. ' +
     'ALTERNATIVES: solo cuando el modelo exacto NO está en el catálogo o stock=0. Tiene que ser un reemplazo funcional real. ' +
     'Ejemplos buenos: no hay LM224N → LM324 (mismo tipo de op-amp cuádruple; resume 1 diferencia clave, p.ej. rango de voltaje/consumo); ' +
@@ -1818,6 +1928,8 @@ exports.cotizarConIA = functions
 
     let matches = hydrateQuoteItems(matchIds, byId, matchReasons)
       .filter(p => p.available);
+    matches = expandFamilyMatches(matches, catalog, byId);
+    matches = expandQueryTypeMatches(matches, catalog, byId, message).slice(0, 8);
 
     // Si ya hay lo pedido en stock, no mostramos “alternativas” (aunque Gemini invente).
     let alternatives = [];
