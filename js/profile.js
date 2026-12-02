@@ -42,10 +42,21 @@ async function loadProfileFromCloud() {
       // La nube es la fuente de verdad; lo local solo llena huecos.
       const merged = { ...local, ...cloud };
       // La sucursal elegida en el gate ESTA sesión tiene prioridad.
-      if (selectedSucursal) merged.sucursal = selectedSucursal;
+      // cdb (retiro) aún no abre → domicilio. exsal no se guarda.
+      let suc = selectedSucursal || merged.sucursal || null;
+      if (suc === 'cdb') suc = 'domicilio';
+      if (suc === 'exsal') suc = null;
+      if (suc) merged.sucursal = suc; else delete merged.sucursal;
       localStorage.setItem(key, JSON.stringify(merged));
+      if (cloud.sucursal === 'cdb' || cloud.sucursal === 'exsal') {
+        saveProfileToCloud({ sucursal: merged.sucursal || null });
+      }
     } else if (Object.keys(local).length) {
       // Migración: perfil viejo solo-local → subirlo a la nube.
+      // cdb físico aún no abre; EXSAL no se ofrece.
+      if (local.sucursal === 'cdb') local.sucursal = 'domicilio';
+      if (local.sucursal === 'exsal') delete local.sucursal;
+      try { localStorage.setItem(key, JSON.stringify(local)); } catch (_) {}
       await profileDocRef().set(local, { merge: true });
     }
   } catch (e) {
@@ -93,7 +104,10 @@ function renderProfile() {
   // Académicos
   document.getElementById('profileGrade').value    = saved.grade    || '';
   document.getElementById('profileSection').value  = saved.section  || '';
-  document.getElementById('profileSucursal').value = saved.sucursal || '';
+  const entregaPerfil = (typeof operativeEntrega === 'function')
+    ? operativeEntrega(saved.sucursal)
+    : (saved.sucursal === 'cdb' ? 'domicilio' : (saved.sucursal === 'exsal' ? '' : saved.sucursal));
+  document.getElementById('profileSucursal').value = entregaPerfil || '';
 
   // Datos de envío (domicilio)
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
@@ -105,8 +119,8 @@ function renderProfile() {
   set('profileShipRef',        saved.shipRef);
   set('profileShipNotes',      saved.shipNotes);
 
-  // Mostrar/ocultar secciones según la sucursal elegida
-  toggleProfileSections(saved.sucursal || '');
+  // Mostrar/ocultar secciones según la entrega operativa
+  toggleProfileSections(entregaPerfil || '');
 
   // Stats LED Arena (colección ledArena + resumen en perfil) — solo admin
   if (typeof isAdmin !== 'undefined' && isAdmin) {
@@ -129,20 +143,43 @@ function renderProfile() {
   }
 }
 
-// Muestra los datos académicos para retiro en sucursal, o los de envío para domicilio.
+// Envío solo para domicilio. El retiro en CDB se redirige a ese mismo flujo.
+// UDB no pide dirección (el teléfono se pide al confirmar el pedido).
 function toggleProfileSections(sucursal) {
   const academic = document.getElementById('profileAcademic');
   const shipping = document.getElementById('profileShipping');
-  // Grado/Sección solo para Colegio Don Bosco ('cdb'); envío solo para domicilio.
-  // Universidad Don Bosco ('udb') no requiere datos aquí (el teléfono se pide al confirmar).
-  if (academic) academic.style.display = (sucursal === 'cdb')       ? '' : 'none';
-  if (shipping) shipping.style.display = (sucursal === 'domicilio') ? '' : 'none';
+  const op = (typeof operativeEntrega === 'function') ? operativeEntrega(sucursal) : (sucursal === 'cdb' ? 'domicilio' : sucursal);
+  if (academic) academic.style.display = 'none';
+  if (shipping) shipping.style.display = (op === 'domicilio') ? '' : 'none';
+}
+
+function onProfileSucursalChange(v) {
+  if (v === 'cdb') {
+    const sel = document.getElementById('profileSucursal');
+    if (sel) sel.value = 'domicilio';
+    showToast('El retiro en Colegio Don Bosco aún no está disponible. Tu pedido va con envío a domicilio.');
+    toggleProfileSections('domicilio');
+    return;
+  }
+  if (v === 'exsal') {
+    const sel = document.getElementById('profileSucursal');
+    if (sel) sel.value = '';
+    showToast('EXSAL no está disponible por ahora.');
+    toggleProfileSections('');
+    return;
+  }
+  toggleProfileSections(v);
 }
 
 function saveProfile() {
   const grade    = document.getElementById('profileGrade').value;
   const section  = document.getElementById('profileSection').value;
-  const sucursal = document.getElementById('profileSucursal').value;
+  let sucursal = document.getElementById('profileSucursal').value;
+  if (sucursal === 'cdb') sucursal = 'domicilio';
+  if (sucursal === 'exsal') {
+    showToast('EXSAL no está disponible. Elegí envío a domicilio o retiro en UDB.');
+    return;
+  }
   if (!sucursal) { showToast('Elegí cómo querés recibir tus pedidos'); return; }
 
   // Partimos del perfil existente para NO borrar datos ya guardados (envío, etc.)

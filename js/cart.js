@@ -466,8 +466,8 @@ async function crearYEnviarFacturaPedido(orderId, d) {
   const envioCosto = (d.tipoEntrega === 'domicilio' && typeof d.envioCosto === 'number') ? +d.envioCosto.toFixed(2) : 0;
   // Total de la factura = productos (con descuento − créditos) + envío cobrado.
   const total = +(totalTrasCreditos + envioCosto).toFixed(2);
-  // El stock y las estadísticas de 'domicilio' viven en CDB → su factura va bajo CDB.
-  const facSucursal = (d.sucursal === 'exsal') ? 'exsal' : 'cdb';
+  // Facturas nuevas viven en Central (domicilio y UDB incluidos). No se crean facturas EXSAL.
+  const facSucursal = VENTA_SUCURSAL_CENTRAL;
 
   const facRef  = db.collection('facturas').doc();
   const metaRef = db.collection('estadisticas').doc('_meta');
@@ -785,13 +785,14 @@ function updateCartUI() {
 // ═══════════════════════════════════════════════════
 // Muestra, dentro del carrito, una barra que se va llenando hacia el envío gratis
 // ($24) y, según el tramo actual, recomienda productos en stock para alcanzar el
-// siguiente nivel de envío. Solo aplica a entrega a domicilio (en retiro CDB/EXSAL
-// no se cobra envío).
+// siguiente nivel de envío. Solo aplica a domicilio (UDB es retiro y no cobra envío).
 function renderShippingProgress() {
   const el = document.getElementById('cartShipProgress');
   if (!el) return;
 
-  const esDomicilio = selectedSucursal === 'domicilio';
+  const esDomicilio = (typeof currentEntrega === 'function')
+    ? currentEntrega() === 'domicilio'
+    : selectedSucursal === 'domicilio';
   const subtotal    = getCartProductsNet(); // productos con descuento, sin extra de pines
   if (!esDomicilio || subtotal <= 0) { el.innerHTML = ''; el.style.display = 'none'; return; }
   el.style.display = 'block';
@@ -894,7 +895,9 @@ function renderCartPinesLine() {
   if (!el) return;
   const extra = getCartExtraPines();
   const productsNet = getCartProductsNet();
-  const esDomicilio = selectedSucursal === 'domicilio';
+  const esDomicilio = (typeof currentEntrega === 'function')
+    ? currentEntrega() === 'domicilio'
+    : selectedSucursal === 'domicilio';
   if (!(extra > 0)) { el.style.display = 'none'; el.innerHTML = ''; return; }
   const total = +(productsNet + extra).toFixed(2);
   el.style.display = 'block';
@@ -914,7 +917,9 @@ function renderCartPinesLine() {
 function renderCartShippingLine() {
   const el = document.getElementById('cartShippingLine');
   if (!el) return;
-  const esDomicilio = selectedSucursal === 'domicilio';
+  const esDomicilio = (typeof currentEntrega === 'function')
+    ? currentEntrega() === 'domicilio'
+    : selectedSucursal === 'domicilio';
   const subtotal    = getCartProductsNet();
   const extra       = getCartExtraPines();
   if (!esDomicilio || (subtotal <= 0 && extra <= 0)) { el.style.display = 'none'; el.innerHTML = ''; return; }
@@ -979,7 +984,9 @@ function refreshCheckoutSummary() {
   const productsNet = getCartProductsNet();
   const extraPines  = getCartExtraPines();
   const chargeBase  = +(productsNet + extraPines).toFixed(2);
-  const esDomicilio = (getSavedProfile().sucursal || selectedSucursal) === 'domicilio';
+  const esDomicilio = (typeof currentEntrega === 'function')
+    ? currentEntrega() === 'domicilio'
+    : (getSavedProfile().sucursal || selectedSucursal) === 'domicilio';
   const creditsAmt  = (!selectedDiscount && typeof getCreditsAppliedAmount === 'function')
     ? getCreditsAppliedAmount(chargeBase) : 0;
   const payableProducts = +Math.max(0, chargeBase - creditsAmt).toFixed(2);
@@ -1050,16 +1057,24 @@ function openCheckout() {
   if (saved.grade)   document.getElementById('studentGrade').value   = saved.grade;
   if (saved.section) document.getElementById('studentSection').value = saved.section;
 
-  // Entrega obligatoria (elegida en el modal de entrada / perfil)
+  // Entrega obligatoria. CDB se atiende como domicilio; EXSAL no opera.
   const sucursalInfoEl = document.getElementById('checkoutSucursalInfo');
-  if (!saved.sucursal) {
-    sucursalInfoEl.innerHTML = `<b>Entrega no configurada.</b> Elegí cómo recibir tu pedido <a href="#" onclick="closeModal('checkoutModal');reopenSucursalGate();return false" style="color:var(--b600);font-weight:600">aquí</a> antes de continuar.`;
+  const rawEntrega = saved.sucursal || selectedSucursal || '';
+  const entrega = (typeof operativeEntrega === 'function') ? operativeEntrega(rawEntrega) : rawEntrega;
+  if (rawEntrega === 'cdb' && entrega === 'domicilio' && typeof persistOperativeEntrega === 'function') {
+    persistOperativeEntrega(rawEntrega);
+    showToast('El retiro en Colegio Don Bosco aún no está disponible. Tu pedido va con envío a domicilio.');
+  }
+  if (!entrega) {
+    sucursalInfoEl.innerHTML = rawEntrega === 'exsal'
+      ? `<b>EXSAL no está disponible.</b> Elegí envío a domicilio o retiro en UDB <a href="#" onclick="closeModal('checkoutModal');reopenSucursalGate();return false" style="color:var(--b600);font-weight:600">aquí</a>.`
+      : `<b>Entrega no configurada.</b> Elegí cómo recibir tu pedido <a href="#" onclick="closeModal('checkoutModal');reopenSucursalGate();return false" style="color:var(--b600);font-weight:600">aquí</a> antes de continuar.`;
     sucursalInfoEl.style.background = '#fee2e2';
     sucursalInfoEl.style.borderColor = '#fca5a5';
     sucursalInfoEl.style.color = '#dc2626';
     document.getElementById('placeOrderBtn').disabled = true;
   } else {
-    const esDomicilio = saved.sucursal === 'domicilio';
+    const esDomicilio = entrega === 'domicilio';
     // Texto PÚBLICO: genérico, sin nombrar la institución.
     sucursalInfoEl.innerHTML = esDomicilio
       ? `<b>Entrega:</b> Envío a domicilio <span style="font-size:.75rem;color:var(--g400)">(podés cambiarlo con el botón de entrega)</span>`
@@ -1070,8 +1085,8 @@ function openCheckout() {
     document.getElementById('placeOrderBtn').disabled = false;
   }
 
-  // Mostrar/ocultar campos según el tipo de entrega ('domicilio' | 'cdb' | 'udb')
-  toggleDeliveryFields(saved.sucursal);
+  // 'domicilio' (incluye CDB redirigido) | 'udb' (retiro sin envío)
+  toggleDeliveryFields(entrega);
 
   openModal('checkoutModal');
 }
@@ -1080,29 +1095,26 @@ function openCheckout() {
 let selectedPayment = 'tarjeta'; // 'tarjeta' | 'efectivo'
 
 // Alterna los campos del checkout según la entrega:
-//   'domicilio' → datos de envío + método de pago
-//   'cdb' / 'udb' / retiro → datos académicos/teléfono + método de pago
+//   'domicilio' (y CDB, que se redirige aquí) → datos de envío + método de pago
+//   'udb' → teléfono de retiro, sin envío
 function toggleDeliveryFields(sucursal) {
-  const esDomicilio   = sucursal === 'domicilio';
-  const esColegio     = sucursal === 'cdb';
-  const esUniversidad = sucursal === 'udb';
-  const tieneEntrega  = !!sucursal;
+  const op = (typeof operativeEntrega === 'function') ? operativeEntrega(sucursal) : sucursal;
+  const esDomicilio   = op === 'domicilio';
+  const esUniversidad = op === 'udb';
+  const tieneEntrega  = !!op;
   const ship = document.getElementById('shippingSection');
   const pay  = document.getElementById('paymentSection');
   const academic   = document.getElementById('academicFields');
   const university = document.getElementById('universityFields');
   const cdbPhone   = document.getElementById('cdbPhoneField');
   if (ship) ship.style.display = esDomicilio ? '' : 'none';
-  // Método de pago: domicilio y retiro en sucursal
+  // Método de pago: domicilio y retiro en UDB
   if (pay)  pay.style.display  = tieneEntrega ? '' : 'none';
-  if (academic)   academic.style.display   = esColegio     ? '' : 'none';
-  if (cdbPhone)   cdbPhone.style.display   = esColegio     ? '' : 'none';
+  // Retiro en CDB no opera: grado/sección/teléfono de colegio no se piden.
+  if (academic)   academic.style.display   = 'none';
+  if (cdbPhone)   cdbPhone.style.display   = 'none';
   if (university) university.style.display = esUniversidad ? '' : 'none';
   const saved = getSavedProfile();
-  if (esColegio) {
-    const cp = document.getElementById('cdbPhone');
-    if (cp && saved.cdbPhone) cp.value = saved.cdbPhone;
-  }
   if (esUniversidad) {
     const up = document.getElementById('uniPhone');
     if (up && saved.uniPhone) up.value = saved.uniPhone;
@@ -1138,7 +1150,9 @@ function selectPayment(method) {
   if (cardFields) cardFields.style.display = method === 'tarjeta' ? '' : 'none';
   if (cashNote)   cashNote.style.display   = method === 'efectivo' ? '' : 'none';
   if (cashText) {
-    const esDom = (typeof getSavedProfile === 'function' && getSavedProfile().sucursal === 'domicilio');
+    const esDom = (typeof currentEntrega === 'function')
+      ? currentEntrega() === 'domicilio'
+      : (typeof getSavedProfile === 'function' && getSavedProfile().sucursal === 'domicilio');
     cashText.textContent = esDom
       ? 'Pagarás en efectivo al momento de recibir tu pedido.'
       : 'Pagarás en efectivo al retirar tu pedido en sucursal.';
@@ -1148,9 +1162,18 @@ function selectPayment(method) {
 async function placeOrder() {
   const name    = document.getElementById('studentName').value.trim();
 
-  // Sucursal desde perfil (obligatoria)
+  // Entrega operativa. CDB → domicilio. EXSAL no crea pedidos.
   const savedProfile = getSavedProfile();
-  const sucursal = savedProfile.sucursal || null;
+  const rawEntrega = savedProfile.sucursal || selectedSucursal || null;
+  if (rawEntrega === 'exsal') {
+    showToast('EXSAL no está disponible. Elegí envío a domicilio o retiro en UDB.');
+    closeModal('checkoutModal');
+    if (typeof showSucursalGate === 'function') showSucursalGate();
+    return;
+  }
+  const sucursal = (typeof persistOperativeEntrega === 'function')
+    ? persistOperativeEntrega(rawEntrega)
+    : rawEntrega;
   if (!sucursal) {
     showToast('Configura tu sucursal en tu perfil');
     closeModal('checkoutModal');
@@ -1158,19 +1181,15 @@ async function placeOrder() {
     return;
   }
 
-  // Campos por tipo de entrega:
-  //   Colegio Don Bosco ('cdb') → Grado + Sección
-  //   Universidad Don Bosco ('udb') → Teléfono
-  //   Domicilio → datos de envío (más abajo)
+  // Universidad Don Bosco ('udb') → teléfono, sin envío.
+  // Domicilio (incluye quien eligió CDB) → datos de envío más abajo.
   const esDomicilioEntrega = sucursal === 'domicilio';
-  const esColegio     = sucursal === 'cdb';
   const esUniversidad = sucursal === 'udb';
-  const grade    = esColegio ? document.getElementById('studentGrade').value   : '';
-  const section  = esColegio ? document.getElementById('studentSection').value : '';
-  const cdbPhone = esColegio ? (document.getElementById('cdbPhone').value || '').trim() : '';
+  const grade    = '';
+  const section  = '';
+  const cdbPhone = '';
   const uniPhone = esUniversidad ? (document.getElementById('uniPhone').value || '').trim() : '';
   if (!name) { showToast('Ingresa tu nombre completo'); return; }
-  if (esColegio && (!grade || !section || !cdbPhone)) { showToast('Completa grado, sección y teléfono'); return; }
   if (esUniversidad && !uniPhone) { showToast('Ingresa tu teléfono'); return; }
   // Institución de "Otros" (se atiende como domicilio): viaja en el correo al equipo.
   const visitaInstitucion = esDomicilioEntrega
@@ -1186,17 +1205,6 @@ async function placeOrder() {
       if (typeof saveProfileToCloud === 'function') saveProfileToCloud({ uniPhone });
     } catch (_) {}
   }
-  // Guardar el teléfono de Colegio Don Bosco en el perfil para futuros pedidos
-  if (esColegio && cdbPhone) {
-    try {
-      const k = 'el_profile_' + currentUser.uid;
-      const pf = JSON.parse(localStorage.getItem(k) || '{}');
-      pf.cdbPhone = cdbPhone;
-      localStorage.setItem(k, JSON.stringify(pf));
-      if (typeof saveProfileToCloud === 'function') saveProfileToCloud({ cdbPhone });
-    } catch (_) {}
-  }
-
   // ── Datos de envío (solo domicilio) + método de pago (todos los tipos) ──
   const esDomicilio = sucursal === 'domicilio';
   let envio = null;
@@ -1277,10 +1285,10 @@ async function placeOrder() {
       id: productId,
       name: p.name,
       qty: cart[key],
-      price: unit,
-      listPrice: p.price,
+      price: freezeOrderNumber(unit),
+      listPrice: freezeOrderNumber(p.price),
       productDiscPct: prodPct > 0 ? prodPct : null,
-      cost: p.cost,
+      cost: freezeOrderNumber(p.cost),
       tienePines: tienePines,
       pinesSoldados: !!(p && p.pinesSoldados === true),
       soldarPines: soldar,
@@ -1335,8 +1343,7 @@ async function placeOrder() {
   }
 
   try {
-    // Inventario ÚNICO: todo descuenta de 'stockCdb' (solo el legado 'exsal' usa stockExsal).
-    const stockField = (sucursal === 'exsal') ? 'stockExsal' : 'stockCdb';
+    // Stock unificado: se descuenta el campo "stock" (Central). Nunca stockCdb/stockExsal.
 
     // ── Verificar que haya stock suficiente y descontarlo de forma ATÓMICA, justo antes de crear el pedido ──
     // (aplica a TODO tipo de pedido: tarjeta, efectivo, sucursal o domicilio). Si no alcanza, no se crea el pedido.
@@ -1355,18 +1362,20 @@ async function placeOrder() {
           tienePines: !!(data && data.tienePines === true),
           pinesSoldados: !!(data && data.pinesSoldados === true)
         };
-        const have = data && typeof data[stockField] === 'number' ? data[stockField] : 0;
+        const have = readProductStock(data);
         if (!snap.exists || have < need) {
           const nombre = (data && data.name) ? data.name : 'un producto';
           throw new Error('STOCK_INSUFICIENTE:: No hay stock suficiente de "' + nombre + '" (disponible: ' + have + ', solicitado: ' + need + ')');
         }
       }
-      // 2) Descontar el stock
+      // 2) Descontar el campo "stock" (Central). No se escribe stockCdb ni stockExsal.
       for (let k = 0; k < ids.length; k++) {
-        tx.update(db.collection('productos').doc(ids[k]), {
-          [stockField]: firebase.firestore.FieldValue.increment(-(needById[ids[k]] || 0)),
-          updatedAt: Date.now()   // marca el producto como cambiado para el caché incremental
-        });
+        const data = snaps[k].exists ? snaps[k].data() : null;
+        tx.update(db.collection('productos').doc(ids[k]), stockWritePatch(
+          data,
+          -(needById[ids[k]] || 0),
+          firebase.firestore.FieldValue
+        ));
       }
     });
 
@@ -1545,8 +1554,7 @@ async function placeOrder() {
 
     // Incrementar contador de pedidos pendientes en estadísticas (tiempo real, NO se resetea por mes)
     try {
-      const statDocId = (sucursal === 'exsal') ? 'ColegioExsal' : 'ColegioDonBosco';
-      await db.collection('estadisticas').doc(statDocId).set({
+      await db.collection('estadisticas').doc(STAT_DOC_CENTRAL).set({
         pedidosPendientes: firebase.firestore.FieldValue.increment(1)
       }, { merge: true });
     } catch (e) { console.warn('No se pudo incrementar pedidosPendientes:', e); }

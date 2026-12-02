@@ -155,20 +155,21 @@ function showToast(msg) {
 //  fixStockTotal()
 // ═══════════════════════════════════════════════════
 async function fixStockTotal() {
-  // Ya no es necesaria: el stock se calcula en tiempo real como stockCdb + stockExsal.
-  // El campo "stock" ya no se escribe en Firestore desde ninguna pagina.
-  console.log('fixStockTotal() ya no es necesaria. El stock se calcula en tiempo real desde stockCdb + stockExsal.');
-  alert('Esta funcion ya no es necesaria. El stock se calcula automaticamente como stockCdb + stockExsal.');
+  // No migra ni borra nada. El stock usable es productos.stock (sede Central).
+  // stockCdb y stockExsal quedan como están; el inventario los pone en 0 al abrir.
+  console.log('fixStockTotal() no modifica productos. El stock usable es el campo stock (Central).');
+  alert('No hace falta. El stock usable es el campo stock (Central). Esta función no modifica productos.');
 }
 
 // ═══════════════════════════════════════════════════
 //  SELECTOR DE ENTREGA (modal de entrada, obligatorio)
-//  Valores de entrega:
-//    'domicilio' → Envío a domicilio
-//    'cdb'       → Retiro en sucursal · Colegio Don Bosco
-//    'udb'       → Retiro en sucursal · Universidad Don Bosco
-//  En el sub-selector de retiro también hay "Envío a domicilio" (para quien no
-//  pertenece a CDB/UDB y no debe escribir "ninguna institución" en Otros).
+//  Valores de entrega operativos:
+//    'domicilio' → Envío a domicilio (también si eligen Colegio Don Bosco:
+//                  el retiro en CDB aún no abre)
+//    'udb'       → Retiro en sucursal · Universidad Don Bosco (sin envío)
+//  EXSAL no se ofrece. En el sub-selector de retiro también hay
+//  "Envío a domicilio" (para quien no pertenece a UDB y no debe escribir
+//  "ninguna institución" en Otros).
 //  "Otros" (escribir institución) → se atiende como 'domicilio' y se guarda la
 //  institución para avisar por correo al equipo. Inventario ÚNICO: la entrega
 //  NO cambia el stock, por eso ya no se vacía el carrito al cambiarla.
@@ -216,9 +217,10 @@ function entregaPublicLabel(suc) {
 function sucursalInternalLabel(suc) {
   switch (suc) {
     case 'domicilio': return 'Envío a domicilio';
+    case 'central':   return 'Central';
     case 'cdb':       return 'Colegio Don Bosco';
     case 'udb':       return 'Universidad Don Bosco';
-    case 'exsal':     return 'EXSAL (histórico)';
+    case 'exsal':     return 'EXSAL (no disponible)';
     default:          return 'Retiro en sucursal';
   }
 }
@@ -244,6 +246,10 @@ function gateConfirmPickup() {
   const sel = document.getElementById('gatePickupSelect');
   const v   = sel ? sel.value : '';
   if (!v) { showToast('Elegí desde dónde nos visitás'); return; }
+  if (v === 'exsal') {
+    showToast('EXSAL no está disponible por ahora.');
+    return;
+  }
   if (v === 'otros') {
     const inp  = document.getElementById('gateOtrosInput');
     const inst = inp ? inp.value.trim() : '';
@@ -256,7 +262,15 @@ function gateConfirmPickup() {
     showOtrosWelcome(inst);
     return;
   }
-  // 'domicilio' (opción del listado), 'cdb' o 'udb'.
+  // Retiro en CDB aún no abre: mismo flujo de envío a domicilio.
+  if (v === 'cdb') {
+    try { localStorage.removeItem(OTROS_KEY); } catch (_) {}
+    syncOtrosToProfile('');
+    chooseGateSucursal('domicilio');
+    showToast('El retiro en Colegio Don Bosco aún no está disponible. Tu pedido va con envío a domicilio.');
+    return;
+  }
+  // 'domicilio' (opción del listado) o 'udb' (retiro sin envío).
   try { localStorage.removeItem(OTROS_KEY); } catch (_) {}
   syncOtrosToProfile('');
   chooseGateSucursal(v);
