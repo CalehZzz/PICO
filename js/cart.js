@@ -1370,9 +1370,7 @@ async function placeOrder() {
       }
       // 2) Descontar el campo "stock" (Central). No se escribe stockCdb ni stockExsal.
       for (let k = 0; k < ids.length; k++) {
-        const data = snaps[k].exists ? snaps[k].data() : null;
         tx.update(db.collection('productos').doc(ids[k]), stockWritePatch(
-          data,
           -(needById[ids[k]] || 0),
           firebase.firestore.FieldValue
         ));
