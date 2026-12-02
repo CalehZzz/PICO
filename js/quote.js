@@ -120,6 +120,20 @@ function ensureQuoteUI() {
   );
 }
 
+let _quoteScrollY = 0;
+
+function lockQuotePageScroll() {
+  _quoteScrollY = window.scrollY || window.pageYOffset || 0;
+  document.body.classList.add('quote-open');
+  document.body.style.top = '-' + _quoteScrollY + 'px';
+}
+
+function unlockQuotePageScroll() {
+  document.body.classList.remove('quote-open');
+  document.body.style.top = '';
+  window.scrollTo(0, _quoteScrollY || 0);
+}
+
 function openQuotePanel() {
   if (!canUseQuote()) {
     if (typeof showToast === 'function') showToast('Cotizar está en prueba (solo admin)');
@@ -127,6 +141,7 @@ function openQuotePanel() {
   }
   ensureQuoteUI();
   _quoteOpen = true;
+  lockQuotePageScroll();
   document.getElementById('quoteOverlay').classList.add('open');
   document.getElementById('quotePanel').classList.add('open');
   document.getElementById('quoteFab').classList.add('hidden');
@@ -147,6 +162,7 @@ function closeQuotePanel() {
     if (canUseQuote()) f.classList.remove('hidden');
     else f.classList.add('hidden');
   }
+  unlockQuotePageScroll();
 }
 
 function appendQuoteBubble(role, htmlOrText, isHtml) {
@@ -239,26 +255,33 @@ function formatMoneyQuote(n) {
   return '$' + v.toFixed(2);
 }
 
-function renderQuoteProducts(list, title) {
+function renderQuoteProducts(list, title, kind) {
   if (!list || !list.length) return '';
+  const blockClass = kind === 'alt' ? 'quote-block quote-block-alt' : 'quote-block quote-block-match';
   const cards = list.map((p) => {
+    const stockClass = !p.available ? 'quote-stock-none' : (p.stock <= 5 ? 'quote-stock-low' : 'quote-stock-ok');
     const stockLbl = p.available
       ? (p.stock <= 5 ? `Pocas · ${p.stock}` : `${p.stock} disp.`)
       : 'Sin stock';
-    const reason = p.reason ? `<div class="quote-card-reason">${quoteEsc(p.reason)}</div>` : '';
+    const reason = p.reason
+      ? `<div class="quote-card-reason">${kind === 'alt' ? '<span class="quote-diff-lbl">Diferencia:</span> ' : ''}${quoteEsc(p.reason)}</div>`
+      : '';
     const addBtn = p.available
       ? `<button type="button" class="quote-add" data-quote-add="${quoteEsc(p.id)}">Agregar</button>`
       : '';
-    return `<div class="quote-card">
+    return `<div class="quote-card${kind === 'alt' ? ' quote-card-alt' : ''}">
       <div class="quote-card-main">
         <div class="quote-card-name">${quoteEsc(p.name)}</div>
-        <div class="quote-card-meta"><span>${formatMoneyQuote(p.price)}</span><span>${quoteEsc(stockLbl)}</span></div>
+        <div class="quote-card-meta">
+          <span class="quote-price">${formatMoneyQuote(p.price)}</span>
+          <span class="quote-stock ${stockClass}">${quoteEsc(stockLbl)}</span>
+        </div>
         ${reason}
       </div>
       ${addBtn}
     </div>`;
   }).join('');
-  return `<div class="quote-block"><div class="quote-block-h">${quoteEsc(title)}</div>${cards}</div>`;
+  return `<div class="${blockClass}"><div class="quote-block-h">${quoteEsc(title)}</div>${cards}</div>`;
 }
 
 function renderContactFooter(contact) {
@@ -464,15 +487,24 @@ async function onQuoteSubmit(ev) {
     const data = await requestQuote(message, img);
     if (pending && pending.parentNode) pending.parentNode.removeChild(pending);
 
-    let html = `<div class="quote-reply-text">${quoteEsc(data.reply || '')}</div>`;
+    let html = '';
     if (data.offTopic) {
-      // Sin catálogo ni CTA de venta: solo el rechazo.
+      html = `<div class="quote-reply-text quote-reply-off">${quoteEsc(data.reply || '')}</div>`;
     } else {
-      if (data.identified) {
+      const hasMatch = !!(data.matches && data.matches.length);
+      const hasAlt = !!(data.alternatives && data.alternatives.length);
+      if (!hasMatch && hasAlt && data.identified) {
+        html += `<div class="quote-missing">
+          <div class="quote-missing-kicker">Modelo exacto no disponible</div>
+          <div class="quote-missing-name">${quoteEsc(data.identified)}</div>
+          <div class="quote-missing-note">No lo tenemos en inventario. Puedes usar la alternativa de abajo (mira la diferencia).</div>
+        </div>`;
+      } else if (data.identified) {
         html += `<div class="quote-identified">Detecté: <b>${quoteEsc(data.identified)}</b></div>`;
       }
-      html += renderQuoteProducts(data.matches, 'En inventario');
-      html += renderQuoteProducts(data.alternatives, 'Alternativas con stock');
+      html += `<div class="quote-reply-text">${quoteEsc(data.reply || '')}</div>`;
+      html += renderQuoteProducts(data.matches, 'En inventario', 'match');
+      html += renderQuoteProducts(data.alternatives, 'Alternativa recomendada', 'alt');
       if (data.contact) html += renderContactFooter(data.contact);
     }
 
