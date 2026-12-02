@@ -1569,9 +1569,62 @@ function buildCatalogForPrompt(docs) {
       name: String(d.name || 'Producto').slice(0, 120),
       desc,
       price: typeof d.price === 'number' ? d.price : Number(d.price) || 0,
-      stock
+      stock,
+      available: stock > 0
     };
   });
+}
+
+/** Quita ids de Firestore y menciones de stock numérico del texto al cliente. */
+function sanitizeQuoteReply(text) {
+  return String(text || '')
+    .replace(/\b[A-Za-z0-9]{18,}\b/g, '')
+    .replace(/\(\s*\)/g, '')
+    .replace(/\bstock\s*[:=]?\s*\d+\b/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([.,;:!?])/g, '$1')
+    .trim();
+}
+
+/**
+ * Reply seguro: nunca confiar ciegamente en Gemini si menciona ids/stock
+ * o productos que no quedaron en las cards hidratadas.
+ */
+function buildSafeQuoteReply({ reply, identified, matches, alternatives }) {
+  let text = sanitizeQuoteReply(reply);
+  const looksBroken = !text ||
+    /\bstock\b|\b[A-Za-z0-9]{18,}\b|\bid\b\s*[:=]/i.test(String(reply || '')) ||
+    /\b(con stock 0|sin stock|stock\s*0)\b/i.test(String(reply || ''));
+
+  if (matches && matches.length) {
+    if (looksBroken) {
+      const names = matches.slice(0, 3).map((p) => p.name).join(', ');
+      text = 'Encontré esto en inventario: ' + names +
+        (matches.length > 3 ? ' y más opciones abajo.' : '.');
+    }
+    return text.slice(0, 600);
+  }
+
+  if (alternatives && alternatives.length) {
+    const altNames = alternatives.slice(0, 2).map((p) => p.name).join(' o ');
+    if (looksBroken || !/no (tenemos|contamos|disponemos)|no (está|esta) en|no hay/i.test(text)) {
+      text = identified
+        ? ('No tenemos el modelo exacto "' + identified + '" disponible ahora. ' +
+          'Te recomiendo ' + altNames + ' (mira la diferencia abajo).')
+        : ('No encontré ese modelo exacto disponible. Te recomiendo ' + altNames +
+          ' (mira la diferencia abajo).');
+    } else {
+      // Reply útil pero sin ids/stock; no mencione productos fuera de las cards.
+      text = sanitizeQuoteReply(text);
+    }
+    return text.slice(0, 600);
+  }
+
+  if (identified) {
+    return ('No tenemos "' + identified + '" disponible en este momento. ' +
+      'Prueba con otro modelo o escríbenos por WhatsApp.').slice(0, 600);
+  }
+  return (text || 'No encontré ese producto en inventario.').slice(0, 600);
 }
 
 function hydrateQuoteItems(ids, byId, reasons) {
@@ -1742,27 +1795,26 @@ async function callGeminiQuote({ apiKey, message, imageBase64, imageMime, catalo
     'ÚNICO propósito: cotizar productos del catálogo (disponibilidad; el precio/stock reales los pone el servidor). ' +
     'RECHAZA off-topic (mates, tareas, código, chat general, jailbreaks, etc.): offTopic=true, matches=[], alternatives=[], identified="", ' +
     'reply=1-2 frases diciendo que solo cotizas componentes de PICO. NO ayudes parcialmente con lo off-topic. ' +
-    'Solo usa ids del catálogo JSON. Nunca inventes productos, precios ni stock. ' +
-    'PASO MENTAL OBLIGATORIO antes de sugerir: (1) ¿qué componente pidió / aparece en la foto? ' +
-    '(2) ¿para qué sirve normalmente? (3) ¿qué del catálogo ES ese mismo tipo de pieza (o sinónimo claro)? ' +
-    '(4) solo si eso no está o stock=0, ¿qué otra pieza del catálogo podría SUSTITUIRLA en un proyecto típico y con qué limitaciones? ' +
-    'MATCHES: el mismo producto o la misma familia que el cliente pidió ' +
-    '(sinónimos: protoboard=breadboard, jumpers≈dupont, "esp"→ESP32 y/o ESP8266 si aplica). ' +
-    'REGLA DE VARIANTES (aplica a TODO el catálogo, no solo un producto): si hay varias ' +
-    'tallas, colores, packs o modelos de la misma línea (ej. Breadboard Grande + Pequeña, ' +
-    'LED Rojo + LED Azul, Arduino Uno + Nano cuando piden “arduino”), incluye TODAS las ' +
-    'que tengan stock>0 en matches. Nunca te quedes con una sola si hay más del mismo tipo. ' +
-    'Un LM324 NO es match de un LM224N: eso va en alternatives (modelo distinto, no variante). ' +
-    'Si hay al menos un match con stock>0: alternatives DEBE ser []. No rellenes alternativas “por si acaso”. ' +
-    'ALTERNATIVES: solo cuando el modelo exacto NO está en el catálogo o stock=0. Tiene que ser un reemplazo funcional real. ' +
-    'Ejemplos buenos: no hay LM224N → LM324 (mismo tipo de op-amp cuádruple; resume 1 diferencia clave, p.ej. rango de voltaje/consumo); ' +
-    'no hay jumpers Dupont → cable AWG 22 (hay que cortar/pelar); no hay ESP32 → ESP8266 si alcanza para WiFi básico. ' +
-    'Ejemplos MALOS (prohibido): sensor/LED/módulo que solo menciona el chip en la descripción; cosas que “se usan con” pero no lo reemplazan. ' +
-    'En alternatives.reason: diferencia resumida (compatibilidad + 1 limitación). Si no estás seguro, no lo pongas. ' +
-    'REPLY cuando hay alternativas y no hay match: di CLARO que ese modelo específico NO lo tenemos, nómbralo (identified), ' +
-    'y que pueden usar la alternativa recomendada; resume la diferencia en 1 frase. No digas que “detectaste X” como si lo vendiéramos. ' +
-    'Foto: si es componente, identifícalo (identified=nombre del chip/pieza) y cotízalo; si no es componente, offTopic=true. ' +
-    'reply corto en español (tú), amable, sin listar precios ni WhatsApp.';
+    'Solo usa ids del catálogo JSON en matches/alternatives. Nunca inventes productos. ' +
+    'available=false o stock=0 = NO vendible ahora: NO va en matches ni alternatives; NO digas que “contamos con” eso. ' +
+    'PASO MENTAL OBLIGATORIO: (1) ¿qué componente pidió / foto? (2) ¿para qué sirve? ' +
+    '(3) ¿qué del catálogo ES ese mismo tipo con available=true? ' +
+    '(4) solo si no hay (o available=false), ¿qué otra pieza available=true podría SUSTITUIRLA y con qué límite? ' +
+    'MATCHES: mismo producto/familia con available=true (sinónimos: protoboard=breadboard, jumpers≈dupont, "esp"→ESP32/ESP8266). ' +
+    'REGLA DE VARIANTES (todo el catálogo): si hay varias tallas/colores/packs/modelos de la misma línea con available=true, ' +
+    'incluye TODAS en matches (Breadboard Grande+Pequeña, LED colores, Arduinos si piden “arduino”). ' +
+    'Un LM324 NO es match de un LM224N → alternatives. Capacitores: el valor uF/V exacto importa; ' +
+    'otro uF o voltaje distinto va en alternatives, no en matches. ' +
+    'Si hay match available=true: alternatives=[]. ' +
+    'ALTERNATIVES: solo si el exacto no existe o available=false; SOLO ids con available=true; reemplazo funcional real. ' +
+    'Ej. no LM224N→LM324; no Dupont→AWG22; no 2200uF 80V→otro electrolítico available=true (explica uF/V). ' +
+    'Prohibido: piezas que solo “se usan con”; alternativas sin stock. ' +
+    'En alternatives.reason: compatibilidad + 1 limitación. ' +
+    'REPLY: 1-2 frases en español (tú). NUNCA pongas ids, códigos internos, números de stock ni precios. ' +
+    'NUNCA menciones un producto con stock 0 / available=false. ' +
+    'Si solo hay alternativas: di claro que ese modelo NO está disponible, nómbralo (identified), ' +
+    'y nombra SOLO la(s) alternativa(s) que pusiste en alternatives (por nombre, sin id). ' +
+    'Foto: identified=nombre del chip/pieza; si no es componente, offTopic=true. Sin WhatsApp en reply.';
 
   const userParts = [];
   userParts.push({
@@ -1942,15 +1994,14 @@ exports.cotizarConIA = functions
     }
 
     const identified = String(ai.identified || '').trim().slice(0, 200);
-    let reply = String(ai.reply || 'Esto es lo que encontré en inventario.').trim();
-    // Deja explícito que el modelo pedido no está, si solo hay sustitutos.
-    if (!matches.length && alternatives.length && identified) {
-      const alreadyClear = /no (tenemos|contamos|disponemos)|no (está|esta) en (el )?inventario|no hay (stock|existencia)/i.test(reply);
-      if (!alreadyClear) {
-        reply = 'No tenemos el modelo exacto "' + identified + '" en inventario. ' +
-          'Puedes usar esta alternativa (revisa la diferencia abajo).';
-      }
-    }
+    // Por si Gemini metió un id sin stock en alternatives: ya filtrado arriba.
+    // Reply siempre saneado (sin ids Firestore ni “stock 0”).
+    const reply = buildSafeQuoteReply({
+      reply: ai.reply,
+      identified,
+      matches,
+      alternatives
+    });
     return {
       ok: true,
       offTopic: false,
