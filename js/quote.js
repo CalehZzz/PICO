@@ -77,10 +77,16 @@ function ensureQuoteUI() {
       <button type="button" class="quote-preview-x" id="quoteClearImg" aria-label="Quitar imagen">✕</button>
     </div>
     <form class="quote-compose" id="quoteForm">
-      <label class="quote-attach" title="Adjuntar foto">
-        <input type="file" id="quoteFile" accept="image/*" capture="environment" hidden>
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3l2-3h8l2 3h3a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-      </label>
+      <div class="quote-attach-row">
+        <label class="quote-attach" title="Elegir de la galería">
+          <input type="file" id="quoteFileGallery" accept="image/*" hidden>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+        </label>
+        <label class="quote-attach" title="Tomar foto">
+          <input type="file" id="quoteFileCamera" accept="image/*" capture="environment" hidden>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3l2-3h8l2 3h3a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        </label>
+      </div>
       <textarea id="quoteInput" class="quote-input" rows="1" placeholder="Ej. ¿Tienen ESP32 y protoboard?" maxlength="800"></textarea>
       <button type="submit" class="quote-send" id="quoteSendBtn" aria-label="Enviar">→</button>
     </form>
@@ -92,7 +98,8 @@ function ensureQuoteUI() {
 
   document.getElementById('quoteCloseBtn').addEventListener('click', closeQuotePanel);
   document.getElementById('quoteForm').addEventListener('submit', onQuoteSubmit);
-  document.getElementById('quoteFile').addEventListener('change', onQuoteFile);
+  document.getElementById('quoteFileGallery').addEventListener('change', onQuoteFile);
+  document.getElementById('quoteFileCamera').addEventListener('change', onQuoteFile);
   document.getElementById('quoteClearImg').addEventListener('click', clearQuoteImage);
 
   const ta = document.getElementById('quoteInput');
@@ -166,10 +173,12 @@ function clearQuoteImage() {
   _quoteImage = null;
   const wrap = document.getElementById('quotePreview');
   const img = document.getElementById('quotePreviewImg');
-  const file = document.getElementById('quoteFile');
+  const gallery = document.getElementById('quoteFileGallery');
+  const camera = document.getElementById('quoteFileCamera');
   if (wrap) wrap.classList.add('hidden');
   if (img) img.removeAttribute('src');
-  if (file) file.value = '';
+  if (gallery) gallery.value = '';
+  if (camera) camera.value = '';
 }
 
 function onQuoteFile(ev) {
