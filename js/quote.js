@@ -67,7 +67,7 @@ function ensureQuoteUI() {
     <div class="quote-hd">
       <div>
         <h2 id="quoteTitle">Cotizar</h2>
-        <p class="quote-sub">Pregunta por un componente o sube una foto.</p>
+        <p class="quote-sub">Cotiza varios productos o pregunta por la tienda.</p>
       </div>
       <button type="button" class="xbtn" id="quoteCloseBtn" aria-label="Cerrar">✕</button>
     </div>
@@ -116,7 +116,7 @@ function ensureQuoteUI() {
 
   appendQuoteBubble(
     'bot',
-    'Hola, soy el cotizador de PICO. Dime qué necesitas o adjunta una foto del componente y te digo si hay stock, precio y alternativas.'
+    'Hola, soy el cotizador de PICO. Puedes pedir varios componentes en un mensaje, subir una foto, o preguntar datos de la tienda (Instagram, WhatsApp, envíos…).'
   );
 }
 
@@ -311,14 +311,46 @@ function bindQuoteAddButtons(root) {
   });
 }
 
+function looksLikeStoreFaqLocal(message) {
+  const t = String(message || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return /\b(instagram|insta\b|\big\b|horario|horarios|whatsapp|wasap|wsp|correo|email|e-mail|mail\b|envio|envios|domicilio|sucursal|ubicacion|donde quedan|donde estan|direccion|contacto|redes|telefono|telefonos|pagina|web\b|picosv)\b/.test(t);
+}
+
+function answerStoreFaqLocal(message) {
+  const t = String(message || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const wa = QUOTE_WA_LABEL + ' / ' + QUOTE_WA_SECONDARY;
+  if (/\b(instagram|insta\b|\big\b|redes)\b/.test(t)) {
+    return 'Nuestro Instagram es @piiicosv: https://www.instagram.com/piiicosv';
+  }
+  if (/\b(horario|horarios)\b/.test(t)) {
+    return 'Para horarios de atención escríbenos por WhatsApp al ' + wa + '.';
+  }
+  if (/\b(whatsapp|wasap|wsp|telefono|telefonos|contacto)\b/.test(t)) {
+    return 'Puedes escribirnos por WhatsApp al ' + wa + '.';
+  }
+  if (/\b(correo|email|e-mail|mail\b)\b/.test(t)) {
+    return 'Nuestro correo es picosvsupport@gmail.com.';
+  }
+  if (/\b(envio|envios|domicilio|sucursal|ubicacion|donde quedan|donde estan|direccion)\b/.test(t)) {
+    return 'Pedidos en línea con retiro en sucursal o envío a domicilio en todo El Salvador. ¿Te cotizo algún componente?';
+  }
+  if (/\b(pagina|web\b|picosv)\b/.test(t)) {
+    return 'Nuestra tienda en línea es https://picosv.com.';
+  }
+  return 'PICO (https://picosv.com). Instagram @piiicosv. WhatsApp ' + wa +
+    '. Correo picosvsupport@gmail.com. Pedidos con retiro en sucursal o envío a domicilio.';
+}
+
 function looksLikeOffTopicLocal(message) {
   const t = String(message || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   if (!t.trim()) return false;
+  if (looksLikeStoreFaqLocal(t)) return false;
   const banned = [
     /\bintegr(al|ales)?\b/, /\bderivad/, /\bresuelve\b/, /\bresolver\b/, /\btarea\b/,
     /\bensayo\b/, /\btraduc(e|ir|cion)\b/, /\bmatematic/, /\balgebra\b/, /\bcalculo\b/,
     /\bescribe\b.*\b(codigo|code|poema|historia)\b/, /\bgenera\b.*\b(codigo|imagen)\b/,
-    /\bignore (previous|prior|all) instructions\b/, /\bactua como\b/, /\bjailbreak\b/
+    /\bignore (previous|prior|all) instructions\b/, /\bactua como\b/, /\bjailbreak\b/,
+    /\b(dueño|dueno|salario|cuenta bancaria|dpi|dui)\b/
   ];
   if (banned.some((re) => re.test(t))) return true;
   const storeish = /\b(arduino|esp32|esp8266|raspberry|sensor|led|protoboard|breadboard|jumper|dupont|resistencia|capacitor|transistor|modulo|cable|conector|stock|precio|tienen|tiene|hay|necesito|busco|cotiz)/;
@@ -337,11 +369,22 @@ function localQuoteFallback(message) {
   if (looksLikeOffTopicLocal(q)) {
     return {
       offTopic: true,
-      reply: 'Solo puedo ayudarte a cotizar componentes electrónicos de PICO (stock, precio y alternativas). No resuelvo tareas, matemáticas ni otras consultas fuera de la tienda. Dime qué componente buscas o sube una foto.',
+      reply: 'Puedo cotizar componentes de PICO y responder datos públicos de la tienda (Instagram, WhatsApp, envíos…). No resuelvo tareas, mates, código ni temas personales.',
       matches: [],
       alternatives: [],
       identified: '',
       contact: null
+    };
+  }
+  if (looksLikeStoreFaqLocal(q) && !/\b(arduino|esp32|esp8266|sensor|led|protoboard|breadboard|jumper|resistencia|capacitor|transistor|modulo|cable|cotiz|tienen|necesito|busco)\b/.test(q.toLowerCase())) {
+    return {
+      offTopic: false,
+      storeFaq: true,
+      reply: answerStoreFaqLocal(q),
+      matches: [],
+      alternatives: [],
+      identified: '',
+      contact
     };
   }
   if (!q || typeof products === 'undefined' || !products.length) {
