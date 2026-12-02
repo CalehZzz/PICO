@@ -389,7 +389,39 @@ function localQuoteFallback(message) {
   const ranked = Array.from(best.values()).sort((a, b) => b.s - a.s);
   const stockOf = (p) => (typeof stockMap !== 'undefined' && stockMap[p.id] != null ? stockMap[p.id] : (p.stock || 0));
   const withStock = ranked.filter((x) => stockOf(x.p) > 0);
-  const matches = withStock.slice(0, 6).map((x) => ({
+
+  // Completa variantes (talla/color) y del mismo tipo pedido — no solo la primera.
+  const familyKey = (name) => String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\bprotoboard\b/g, 'breadboard')
+    .replace(/\b(grande|pequena|pequeno|mediano|mediana|chico|chica|corto|corta|largo|larga|small|large|mini|max)\b/g, ' ')
+    .replace(/\b(rojo|roja|azul|verde|amarillo|amarilla|blanco|blanca|negro|negra|naranja|violeta|rosa|gris|transparente)\b/g, ' ')
+    .replace(/\b(pack|set|kit)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const picked = withStock.slice(0, 6);
+  const have = new Set(picked.map((x) => x.p.id));
+  const famKeys = new Set(picked.map((x) => familyKey(x.p.name)).filter((k) => k && k.length >= 3));
+  products.forEach((p) => {
+    if (have.has(p.id) || !(stockOf(p) > 0)) return;
+    const fk = familyKey(p.name);
+    if (fk && famKeys.has(fk)) {
+      have.add(p.id);
+      picked.push({ p, s: 450 });
+    }
+  });
+  terms.forEach((term) => {
+    const base = term.length > 3 && term.endsWith('s') ? term.replace(/es$/, '').replace(/s$/, '') : term;
+    if (base.length < 3) return;
+    const re = new RegExp('\\b' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+    if (!picked.some((x) => re.test(String(x.p.name || '')))) return;
+    products.forEach((p) => {
+      if (have.has(p.id) || !(stockOf(p) > 0)) return;
+      if (!re.test(String(p.name || ''))) return;
+      have.add(p.id);
+      picked.push({ p, s: 440 });
+    });
+  });
+
+  const matches = picked.slice(0, 8).map((x) => ({
     id: x.p.id,
     name: x.p.name,
     price: x.p.price,
