@@ -1757,15 +1757,6 @@ body.quote-open{
 .quote-reply-off{color:#9a3412}
 .quote-identified{font-size:.78rem;color:var(--b600);margin:0 0 10px}
 .quote-identified b{color:var(--g900)}
-.quote-missing{
-  margin:0 0 10px;padding:10px 12px;border-radius:14px;
-  background:#fff7ed;border:1px solid rgba(234,88,12,.22);
-}
-.quote-missing-kicker{
-  font-size:.65rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#c2410c;
-}
-.quote-missing-name{margin-top:3px;font-size:.95rem;font-weight:800;color:#9a3412}
-.quote-missing-note{margin-top:4px;font-size:.76rem;color:#9a3412;line-height:1.35;opacity:.9}
 .quote-block{margin-top:8px}
 .quote-block-h{
   font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
@@ -1829,7 +1820,7 @@ body.quote-open{
 .quote-input{
   flex:1;min-width:0;resize:none;max-height:120px;
   border:1.5px solid rgba(17,24,39,.1);border-radius:14px;
-  padding:10px 12px;font-family:var(--font);font-size:.88rem;line-height:1.35;
+  padding:10px 12px;font-family:var(--font);font-size:16px;line-height:1.35;
   color:var(--g900);background:#fff;
 }
 .quote-input:focus{outline:none;border-color:rgba(0,113,227,.45);box-shadow:0 0 0 3px rgba(0,113,227,.12)}

@@ -1596,6 +1596,48 @@ function hydrateQuoteItems(ids, byId, reasons) {
   return out;
 }
 
+/** Familia de variantes (Breadboard Grande/Pequeña → misma clave). No junta LM224 con LM324. */
+function quoteFamilyKey(name) {
+  return String(name || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\bprotoboard\b/g, 'breadboard')
+    .replace(/\b(grande|pequena|pequeño|pequeno|small|large|mini|max)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Si Gemini devolvió solo una breadboard, agrega las otras tallas con stock. */
+function expandFamilyMatches(matches, catalog, byId) {
+  if (!matches || !matches.length) return matches || [];
+  const have = new Set(matches.map((m) => m.id));
+  const keys = new Set(
+    matches.map((m) => quoteFamilyKey(m.name)).filter((k) => k && k.length >= 4)
+  );
+  if (!keys.size) return matches;
+  const out = matches.slice();
+  catalog.forEach((c) => {
+    if (!c || have.has(c.id) || !(c.stock > 0)) return;
+    const key = quoteFamilyKey(c.name);
+    if (!key || !keys.has(key)) return;
+    const d = byId[c.id];
+    if (!d) return;
+    have.add(c.id);
+    out.push({
+      id: c.id,
+      name: d.name || c.name,
+      price: c.price,
+      stock: c.stock,
+      available: true,
+      img: d.imageUrl || '',
+      reason: ''
+    });
+  });
+  return out;
+}
+
 const QUOTE_OFFTOPIC_REPLY =
   'Solo puedo ayudarte a cotizar componentes electrónicos de PICO (stock, precio y alternativas). ' +
   'No resuelvo tareas, matemáticas, código ni otras consultas fuera de la tienda. ' +
@@ -1641,7 +1683,10 @@ async function callGeminiQuote({ apiKey, message, imageBase64, imageMime, catalo
     'PASO MENTAL OBLIGATORIO antes de sugerir: (1) ¿qué componente pidió / aparece en la foto? ' +
     '(2) ¿para qué sirve normalmente? (3) ¿qué del catálogo ES ese mismo tipo de pieza (o sinónimo claro)? ' +
     '(4) solo si eso no está o stock=0, ¿qué otra pieza del catálogo podría SUSTITUIRLA en un proyecto típico y con qué limitaciones? ' +
-    'MATCHES: solo el mismo modelo / mismo tipo exacto del catálogo (sinónimos: protoboard=breadboard, jumpers≈dupont, "esp"→ESP32/ESP8266). ' +
+    'MATCHES: el mismo producto o la misma familia/variante de tamaño-color que el cliente pidió ' +
+    '(sinónimos: protoboard=breadboard, jumpers≈dupont, "esp"→ESP32 y/o ESP8266 si aplica). ' +
+    'Si hay varias tallas/variantes del mismo ítem (ej. Breadboard Grande y Breadboard Pequeña), ' +
+    'incluye TODAS las que tengan stock>0 en matches, no solo una. ' +
     'Un LM324 NO es match de un LM224N: eso va en alternatives. ' +
     'Si hay al menos un match con stock>0: alternatives DEBE ser []. No rellenes alternativas “por si acaso”. ' +
     'ALTERNATIVES: solo cuando el modelo exacto NO está en el catálogo o stock=0. Tiene que ser un reemplazo funcional real. ' +
@@ -1818,6 +1863,7 @@ exports.cotizarConIA = functions
 
     let matches = hydrateQuoteItems(matchIds, byId, matchReasons)
       .filter(p => p.available);
+    matches = expandFamilyMatches(matches, catalog, byId).slice(0, 8);
 
     // Si ya hay lo pedido en stock, no mostramos “alternativas” (aunque Gemini invente).
     let alternatives = [];

@@ -491,15 +491,7 @@ async function onQuoteSubmit(ev) {
     if (data.offTopic) {
       html = `<div class="quote-reply-text quote-reply-off">${quoteEsc(data.reply || '')}</div>`;
     } else {
-      const hasMatch = !!(data.matches && data.matches.length);
-      const hasAlt = !!(data.alternatives && data.alternatives.length);
-      if (!hasMatch && hasAlt && data.identified) {
-        html += `<div class="quote-missing">
-          <div class="quote-missing-kicker">Modelo exacto no disponible</div>
-          <div class="quote-missing-name">${quoteEsc(data.identified)}</div>
-          <div class="quote-missing-note">No lo tenemos en inventario. Puedes usar la alternativa de abajo (mira la diferencia).</div>
-        </div>`;
-      } else if (data.identified) {
+      if (data.identified) {
         html += `<div class="quote-identified">Detecté: <b>${quoteEsc(data.identified)}</b></div>`;
       }
       html += `<div class="quote-reply-text">${quoteEsc(data.reply || '')}</div>`;
