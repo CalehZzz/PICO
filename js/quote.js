@@ -2,9 +2,8 @@
 // PICO · Cotizador IA (panel + foto → Cloud Function cotizarConIA)
 // ════════════════════════════════════════════════════════════════
 
-const QUOTE_WA_PRIMARY = 'https://wa.me/50370963564';
-const QUOTE_WA_LABEL = '7096 3564';
-const QUOTE_WA_SECONDARY = '7326 3663';
+const QUOTE_WA_PRIMARY = 'https://wa.me/50377743979';
+const QUOTE_WA_LABEL = '7774 3979';
 const QUOTE_MAX_IMAGE_BYTES = 900000; // ~0.9 MB antes de base64
 // Mientras se prueba: solo admins ven el botón. Pon false para abrirlo a todos.
 const QUOTE_ADMIN_ONLY = true;
@@ -285,11 +284,11 @@ function renderQuoteProducts(list, title, kind) {
 }
 
 function renderContactFooter(contact) {
-  const phones = (contact && contact.phones) || [QUOTE_WA_LABEL, QUOTE_WA_SECONDARY];
+  const phones = (contact && contact.phones) || [QUOTE_WA_LABEL];
   const link = (contact && contact.waPrimary) || QUOTE_WA_PRIMARY;
   const text = (contact && contact.footer) ||
     ('Si tienes dudas o quieres confirmar disponibilidad, escríbenos por WhatsApp al ' +
-      phones.join(' o al ') + '.');
+      phones[0] + '.');
   return `<div class="quote-contact">${quoteEsc(text)}
     <a class="quote-wa" href="${quoteEsc(link)}" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
   </div>`;
@@ -321,7 +320,7 @@ function looksLikeStoreFaqLocal(message) {
 
 function answerStoreFaqLocal(message) {
   const t = String(message || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const wa = QUOTE_WA_LABEL + ' / ' + QUOTE_WA_SECONDARY;
+  const wa = QUOTE_WA_LABEL;
   const asksTime =
     /\b(cuanto|cuando).{0,24}\b(tarda|tardan|demora|tiempo|llega|llegan)\b/.test(t) ||
     /\b(tarda|tardan|demora|tiempo).{0,20}\b(envio|envios|entrega|pedido|domicilio)\b/.test(t) ||
@@ -376,9 +375,9 @@ function looksLikeOffTopicLocal(message) {
 function localQuoteFallback(message) {
   const q = String(message || '').trim();
   const contact = {
-    phones: [QUOTE_WA_LABEL, QUOTE_WA_SECONDARY],
+    phones: [QUOTE_WA_LABEL],
     waPrimary: QUOTE_WA_PRIMARY,
-    footer: 'Si tienes dudas, escríbenos por WhatsApp al 7096 3564 o al 7326 3663.'
+    footer: 'Si tienes dudas, escríbenos por WhatsApp al 7774 3979.'
   };
   if (looksLikeOffTopicLocal(q)) {
     return {
@@ -532,9 +531,9 @@ async function requestQuote(message, image) {
       matches: [],
       alternatives: [],
       contact: {
-        phones: [QUOTE_WA_LABEL, QUOTE_WA_SECONDARY],
+        phones: [QUOTE_WA_LABEL],
         waPrimary: QUOTE_WA_PRIMARY,
-        footer: 'Si tienes dudas, escríbenos por WhatsApp al 7096 3564 o al 7326 3663.'
+        footer: 'Si tienes dudas, escríbenos por WhatsApp al 7774 3979.'
       }
     };
   }
@@ -595,7 +594,7 @@ async function onQuoteSubmit(ev) {
     if (pending && pending.parentNode) pending.parentNode.removeChild(pending);
     appendQuoteBubble(
       'bot',
-      'No pude cotizar ahora. Intenta de nuevo o escríbenos al 7096 3564 / 7326 3663 por WhatsApp.',
+      'No pude cotizar ahora. Intenta de nuevo o escríbenos al 7774 3979 por WhatsApp.',
       false
     );
   } finally {
