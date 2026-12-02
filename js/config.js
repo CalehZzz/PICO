@@ -126,11 +126,11 @@ function updatedAtToMs(v) {
 // ═══════════════════════════════════════════════════
 //  STOCK UNIFICADO · sede Central
 //  Mismo contrato que PICOInventory (PR #27):
-//    lectura  → productos.stock, y si aún no migró: stock ?? stockCdb ?? 0
+//    lectura  → solo productos.stock
 //    escritura → solo el campo "stock" (nunca stockCdb / stockExsal)
 //    stats    → estadisticas/Central
 //    ventas y facturas nuevas → sucursal "central"
-//  No borra campos ni documentos legacy. La migración la hace el inventario.
+//  La migración ya corrió; stockCdb/stockExsal se ignoran.
 // ═══════════════════════════════════════════════════
 const STOCK_FIELD = 'stock';
 const STAT_DOC_CENTRAL = 'Central';
@@ -138,33 +138,18 @@ const VENTA_SUCURSAL_CENTRAL = 'central';
 
 function readProductStock(data) {
   if (!data) return 0;
-  if (data.stock !== undefined && data.stock !== null && data.stock !== '') {
-    const n = Number(data.stock);
-    if (!isNaN(n)) return n;
-  }
-  const legacy = Number(data.stockCdb);
-  return isNaN(legacy) ? 0 : legacy;
+  if (data.stock === undefined || data.stock === null || data.stock === '') return 0;
+  const n = Number(data.stock);
+  return isNaN(n) ? 0 : n;
 }
 
-function productHasUnifiedStock(data) {
-  return !!(data && typeof data.stock === 'number' && isFinite(data.stock));
-}
-
-// delta < 0 descuenta; delta > 0 reintegra.
-// Si "stock" ya es numérico, FieldValue.increment (atómico).
-// Si el doc aún no migró, materializa "stock" = lectura(fallback) + delta
-// sin tocar stockCdb/stockExsal. Un increment sobre un campo ausente lo
-// crearía desde 0 y la migración del inventario conservaría ese valor.
-function stockWritePatch(data, delta, FieldValue) {
-  const patch = { updatedAt: Date.now() };
+// delta < 0 descuenta; delta > 0 reintegra. Solo escribe "stock".
+function stockWritePatch(delta, FieldValue) {
   const d = Number(delta);
-  const deltaN = isFinite(d) ? d : 0;
-  if (productHasUnifiedStock(data)) {
-    patch[STOCK_FIELD] = FieldValue.increment(deltaN);
-  } else {
-    patch[STOCK_FIELD] = readProductStock(data) + deltaN;
-  }
-  return patch;
+  return {
+    [STOCK_FIELD]: FieldValue.increment(isFinite(d) ? d : 0),
+    updatedAt: Date.now()
+  };
 }
 
 function freezeOrderNumber(v) {
@@ -219,20 +204,15 @@ function persistOperativeEntrega(raw) {
   return op;
 }
 
-// Lecturas previas al batch de cancelación. Escritura solo en "stock".
-async function readStockRestoreUpdates(items) {
+// Reintegro al cancelar: solo suma a "stock".
+function stockRestoreUpdates(items) {
   const rows = [];
   const FV = firebase.firestore.FieldValue;
   for (const item of items || []) {
     if (!item || !item.id) continue;
     const qty = Number(item.qty) || 0;
     if (qty <= 0) continue;
-    const snap = await db.collection('productos').doc(item.id).get();
-    if (!snap.exists) continue;
-    rows.push({
-      id: item.id,
-      patch: stockWritePatch(snap.data() || {}, qty, FV)
-    });
+    rows.push({ id: item.id, patch: stockWritePatch(qty, FV) });
   }
   return rows;
 }

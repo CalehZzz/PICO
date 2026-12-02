@@ -105,7 +105,7 @@ function applyRawProducts(rawProducts, opts) {
     // si no, se cae al detector automático (compatibilidad con productos viejos).
     const cat = (d.categoria && String(d.categoria).trim()) ? String(d.categoria).trim() : det.cat;
     const e   = det.e;
-    // Stock usable: productos.stock (Central). Fallback temporal stockCdb si el doc no migró.
+    // Stock usable: solo productos.stock (Central).
     let s = readProductStock(d);
     const groupColors = _normalizeGroupColors(d.groupColors);
     const groupId = (d.groupId && String(d.groupId).trim()) ? String(d.groupId).trim() : '';

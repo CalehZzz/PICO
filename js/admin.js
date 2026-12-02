@@ -1041,8 +1041,7 @@ async function adminCancelOrder(firestoreId, code) {
     }
     // Reintegrar unidades al campo "stock" (Central). No se escribe stockCdb ni stockExsal.
     if (order && order.items && order.stockDeducted) {
-      const restores = await readStockRestoreUpdates(order.items);
-      for (const row of restores) {
+      for (const row of stockRestoreUpdates(order.items)) {
         batch.update(db.collection('productos').doc(row.id), row.patch);
       }
     }

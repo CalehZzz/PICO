@@ -155,8 +155,7 @@ function showToast(msg) {
 //  fixStockTotal()
 // ═══════════════════════════════════════════════════
 async function fixStockTotal() {
-  // No migra ni borra nada. El stock usable es productos.stock (sede Central).
-  // stockCdb y stockExsal quedan como están; el inventario los pone en 0 al abrir.
+  // No migra ni borra nada. El stock usable es solo productos.stock (sede Central).
   console.log('fixStockTotal() no modifica productos. El stock usable es el campo stock (Central).');
   alert('No hace falta. El stock usable es el campo stock (Central). Esta función no modifica productos.');
 }
