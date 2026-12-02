@@ -26,6 +26,10 @@ const WOMPI_API_BASE = 'https://api.wompi.sv';  // API de pagos
 const WOMPI_FEE_PCT  = 0.035;                    // 3.5% fijo, SIN cargo fijo
 const SECRETS = ['WOMPI_APP_ID', 'WOMPI_API_SECRET'];
 
+// Mismo contrato que la tienda y PICOInventory: stats y ventas nuevas en Central.
+const STAT_DOC_CENTRAL = 'Central';
+const VENTA_SUCURSAL_CENTRAL = 'central';
+
 
 // Misma tarifa por tramos que el cliente (js/cart.js)
 const SHIPPING_TIERS = [
@@ -128,7 +132,7 @@ async function ensurePedidoFactura(orderId, orderData) {
   const esDom = o.tipoEntrega === 'domicilio';
   const envioCosto = esDom && typeof o.envioCosto === 'number' ? round2(o.envioCosto) : 0;
   const total = round2(totalTrasCreditos + envioCosto);
-  const facSucursal = (o.sucursal === 'exsal') ? 'exsal' : 'cdb';
+  const facSucursal = VENTA_SUCURSAL_CENTRAL;
 
   let numFactura = '';
   let facturaId = facRef.id;
@@ -455,10 +459,9 @@ async function recordCardPaymentStats(orderId, wompiTxId) {
       return;
     }
 
-    const sucursal = o.sucursal;
-    const statDocId = (sucursal === 'cdb' || sucursal === 'domicilio' || sucursal === 'udb') ? 'ColegioDonBosco' : 'ColegioExsal';
-    // Sucursal contable: 'domicilio' / 'udb' viven bajo CDB.
-    const ventaSucursal = (sucursal === 'exsal') ? 'exsal' : 'cdb';
+    // Domicilio, UDB y el legado CDB/EXSAL afectan Central. No se escribe ColegioDonBosco ni ColegioExsal.
+    const statDocId = STAT_DOC_CENTRAL;
+    const ventaSucursal = VENTA_SUCURSAL_CENTRAL;
     const discFactor = o.discountPct ? ((100 - o.discountPct) / 100) : 1;
 
     let totalUnidades = 0, productCost = 0, priceTotal = 0, totalVentasEfectivo = 0;

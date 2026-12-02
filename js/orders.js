@@ -394,22 +394,17 @@ async function customerCancelOrder(firestoreId, code, btn) {
     });
     // Ajustar contadores de pedidos en estadísticas (el cliente solo cancela pendientes)
     {
-      const sucC = (orderData.sucursal === 'exsal') ? 'ColegioExsal' : 'ColegioDonBosco';
       const statUpdate = { 'pedidosCancelados': firebase.firestore.FieldValue.increment(1) };
       if (orderData.status === 'pending') {
         statUpdate['pedidosPendientes'] = firebase.firestore.FieldValue.increment(-1);
       }
-      batch.set(db.collection('estadisticas').doc(sucC), statUpdate, { merge: true });
+      batch.set(db.collection('estadisticas').doc(STAT_DOC_CENTRAL), statUpdate, { merge: true });
     }
-    // Restaurar stock en Firebase (atómico) si el pedido tenía stock descontado.
+    // Reintegrar unidades al campo "stock" (Central). No se escribe stockCdb ni stockExsal.
     if (orderData.stockDeducted) {
-      const sucursal   = orderData.sucursal;
-      const stockField = sucursal === 'exsal' ? 'stockExsal' : 'stockCdb';
-      for (const item of items) {
-        batch.update(db.collection('productos').doc(item.id), {
-          [stockField]: firebase.firestore.FieldValue.increment(item.qty || 0),
-          updatedAt: Date.now()   // marca cambio para el caché incremental
-        });
+      const restores = await readStockRestoreUpdates(items);
+      for (const row of restores) {
+        batch.update(db.collection('productos').doc(row.id), row.patch);
       }
     }
     await batch.commit();

@@ -556,9 +556,9 @@ function renderAdminRows(bodyId, data) {
           : `<select class="stsel" onchange="changeSucursal('${o.firestoreId}', this.value)"
               style="background:var(--b50);color:var(--b600)">
               <option value="" ${!o.sucursal ? 'selected' : ''}>Elegir...</option>
-              <option value="cdb" ${o.sucursal === 'cdb' ? 'selected' : ''}>Colegio Don Bosco</option>
               <option value="udb" ${o.sucursal === 'udb' ? 'selected' : ''}>Universidad Don Bosco</option>
-              ${o.sucursal === 'exsal' ? `<option value="exsal" selected>EXSAL (histórico)</option>` : ''}
+              ${o.sucursal === 'cdb' ? `<option value="cdb" selected disabled>Colegio Don Bosco (no disponible)</option>` : ''}
+              ${o.sucursal === 'exsal' ? `<option value="exsal" selected disabled>EXSAL (no disponible)</option>` : ''}
             </select>`
         }
       </td>
@@ -598,6 +598,16 @@ function renderAdminRows(bodyId, data) {
 
 async function changeSucursal(firestoreId, val) {
   try {
+    if (val === 'cdb') {
+      showToast('El retiro en Colegio Don Bosco no está disponible.');
+      refreshAdminAfterChange();
+      return;
+    }
+    if (val === 'exsal') {
+      showToast('EXSAL no está disponible. No se crean pedidos EXSAL.');
+      refreshAdminAfterChange();
+      return;
+    }
     await db.collection('pedidos').doc(firestoreId).update({ sucursal: val || null });
     // Actualizar en memoria local
     const o = findLoadedOrder(firestoreId);
@@ -611,9 +621,7 @@ async function changeSucursal(firestoreId, val) {
 // Revierte una entrega: restaura stock, borra los registros de "ventas" del pedido
 // y resta las estadísticas SOLO si la entrega fue del mes actual. Deja el pedido como pendiente.
 async function revertDelivery(firestoreId, data) {
-  const sucursal = (data.sucursal === 'exsal') ? 'exsal' : 'cdb';
-  const stockField = sucursal === 'cdb' ? 'stockCdb' : 'stockExsal';
-  const statDocId = sucursal === 'cdb' ? 'ColegioDonBosco' : 'ColegioExsal';
+  const statDocId = STAT_DOC_CENTRAL;
 
   // ¿La entrega fue de este mes? (las estadísticas de meses cerrados ya fueron archivadas)
   const now = new Date();
@@ -758,17 +766,15 @@ async function changeStatus(firestoreId, val) {
       const freshSnap = await db.collection('pedidos').doc(firestoreId).get();
       const freshData = freshSnap.data() || {};
       if (freshData.items && !freshData.saleRecorded) {
-        const sucursal = freshData.sucursal; // 'cdb' | 'exsal' | 'domicilio' | null
-        // Sucursal contable: 'domicilio' vive bajo CDB. La VENTA se guarda con esta sucursal
-        // para que aparezca en la lista de ventas (que solo filtra por 'exsal' | 'cdb').
-        const ventaSucursal = (sucursal === 'exsal') ? 'exsal' : 'cdb';
+        const sucursal = freshData.sucursal; // 'udb' | 'domicilio' | legado
         if (!sucursal) {
           showToast('Asigna una sucursal antes de marcar como entregado');
           // Revertir el cambio de estado
           await db.collection('pedidos').doc(firestoreId).update({ status: 'pending', deliveredAt: null });
           return;
         }
-        const stockField = (sucursal === 'exsal') ? 'stockExsal' : 'stockCdb';
+        // Domicilio, UDB y el legado CDB/EXSAL afectan Central. No se escriben ventas EXSAL nuevas.
+        const ventaSucursal = VENTA_SUCURSAL_CENTRAL;
         const stockBatch = db.batch();
         let costTotal = 0;
         let priceTotal = 0;
@@ -846,7 +852,7 @@ async function changeStatus(firestoreId, val) {
           ...(freshData.discountPct ? { descuentoAplicado: { nombre: freshData.discountName, porcentaje: freshData.discountPct } } : {})
         });
 
-        // ── Envío (solo domicilio) · modelo MEZCLADO con CDB ──
+        // ── Envío (solo domicilio) · modelo mezclado con Central ──
         //   • El envío cobrado al cliente entra a INGRESOS y a 'ventas'.
         //   • El envío real ya se registró al ASIGNARLO (setTrackingId) → aquí no se repite.
         //   • La comisión Wompi ya se sumó al PAGAR (Cloud Function) → aquí no se repite.
@@ -890,8 +896,8 @@ async function changeStatus(firestoreId, val) {
           }
         }
 
-        // Estadísticas acumuladas (mezcladas con CDB)
-        const statDocId = (sucursal === 'exsal') ? 'ColegioExsal' : 'ColegioDonBosco';
+        // Estadísticas acumuladas en Central (domicilio y UDB incluidos).
+        const statDocId = STAT_DOC_CENTRAL;
         const statPayload = {
           'pedidosEntregados': firebase.firestore.FieldValue.increment(1),
           'pedidosPendientes': firebase.firestore.FieldValue.increment(-1),
@@ -966,7 +972,6 @@ async function adminCancelOrder(firestoreId, code) {
     });
     // Ajustar contadores de pedidos en estadísticas según el estado previo
     if (order) {
-      const sucC = (order.sucursal === 'exsal') ? 'ColegioExsal' : 'ColegioDonBosco';
       const statUpdate = { 'pedidosCancelados': firebase.firestore.FieldValue.increment(1) };
       // Un pedido 'confirmado' (domicilio con guía) sigue contando como pendiente en el
       // acumulado (solo deja de serlo al ENTREGAR). Por eso también se descuenta aquí.
@@ -1032,18 +1037,13 @@ async function adminCancelOrder(firestoreId, code) {
         statUpdate['ventasCreditos'] = firebase.firestore.FieldValue.increment(-(+Number(order.creditsUsed).toFixed(2)));
       }
 
-      batch.set(db.collection('estadisticas').doc(sucC), statUpdate, { merge: true });
+      batch.set(db.collection('estadisticas').doc(STAT_DOC_CENTRAL), statUpdate, { merge: true });
     }
-    // Restaurar stock en Firebase (atómico) si el pedido tenía stock descontado.
-    // Todo pedido activo (creado con la lógica nueva) tiene stockDeducted=true.
+    // Reintegrar unidades al campo "stock" (Central). No se escribe stockCdb ni stockExsal.
     if (order && order.items && order.stockDeducted) {
-      const sucursal   = order.sucursal;
-      const stockField = sucursal === 'exsal' ? 'stockExsal' : 'stockCdb';
-      for (const item of order.items) {
-        batch.update(db.collection('productos').doc(item.id), {
-          [stockField]: firebase.firestore.FieldValue.increment(item.qty || 0),
-          updatedAt: Date.now()   // marca cambio para el caché incremental
-        });
+      const restores = await readStockRestoreUpdates(order.items);
+      for (const row of restores) {
+        batch.update(db.collection('productos').doc(row.id), row.patch);
       }
     }
     await batch.commit();
@@ -1151,7 +1151,7 @@ async function setTrackingId(firestoreId) {
     const fresh = (await db.collection('pedidos').doc(firestoreId).get()).data() || {};
     const yaRegistrado = fresh.costoEnvioRegistrado === true;
     const envioRealNum = +costoEnvioReal.toFixed(2);
-    const statDocId = (fresh.sucursal === 'exsal') ? 'ColegioExsal' : 'ColegioDonBosco';
+    const statDocId = STAT_DOC_CENTRAL;
 
     // Al CONFIRMAR registramos el envío real en 'costosEnvio' (y detalle en 'costosPedidos').
     // 'costos' (principal) queda SOLO con base (inventario/gastos); el envío se suma en el panel.

@@ -105,9 +105,8 @@ function applyRawProducts(rawProducts, opts) {
     // si no, se cae al detector automático (compatibilidad con productos viejos).
     const cat = (d.categoria && String(d.categoria).trim()) ? String(d.categoria).trim() : det.cat;
     const e   = det.e;
-    // Stock único: 'stockCdb'. Fallback al 'stock' legado si el producto viejo no tiene stockCdb.
-    let s = typeof d.stockCdb === 'number' ? d.stockCdb
-          : (typeof d.stock === 'number' ? d.stock : 0);
+    // Stock usable: productos.stock (Central). Fallback temporal stockCdb si el doc no migró.
+    let s = readProductStock(d);
     const groupColors = _normalizeGroupColors(d.groupColors);
     const groupId = (d.groupId && String(d.groupId).trim()) ? String(d.groupId).trim() : '';
     // Si trae groupColors, el color vive en este doc: no es variante multi-doc.
@@ -175,9 +174,9 @@ function applyRawProducts(rawProducts, opts) {
     );
   });
 
-  // El stock que se muestra es directamente 'stockCdb' leído de Firebase. El
-  // descuento por pedido ya está aplicado en Firebase al momento de crear el
-  // pedido, así que NO se vuelve a restar aquí (evita doble descuento).
+  // El stock que se muestra es productos.stock (Central). El descuento por
+  // pedido ya está aplicado en Firebase al crear el pedido, así que NO se
+  // vuelve a restar aquí (evita doble descuento).
 
   if (hasGrid) {
     loadEl.style.display = 'none';
@@ -209,8 +208,7 @@ function _productsDataSig(rawProducts) {
     const ts = updatedAtToMs(d.updatedAt);
     if (ts > maxTs) maxTs = ts;
     const scale = normalizeImageScale(d.imageScale);
-    const stock = typeof d.stockCdb === 'number' ? d.stockCdb
-      : (typeof d.stock === 'number' ? d.stock : 0);
+    const stock = readProductStock(d);
     return d.id + ':' + (d.price || 0) + ':' + stock + ':' + scale + ':' +
       (d.imageUrl || '') + ':' + (d.name || '') + ':' + (d.descuentoPct || 0) + ':' +
       (d.tienePines === true ? 1 : 0) + ':' + (d.pinesSoldados === true ? 1 : 0);
