@@ -1532,11 +1532,10 @@ exports.restaurarCreditosPedido = functions.https.onCall(async (data, context) =
 const GEMINI_SECRETS = ['GEMINI_API_KEY'];
 const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const QUOTE_CONTACT = {
-  phones: ['7096 3564', '7326 3663'],
-  waPrimary: 'https://wa.me/50370963564',
-  waSecondary: 'https://wa.me/50373263663',
+  phones: ['7774 3979'],
+  waPrimary: 'https://wa.me/50377743979',
   footer:
-    'Si tienes dudas o quieres confirmar disponibilidad, escríbenos por WhatsApp al 7096 3564 o al 7326 3663.'
+    'Si tienes dudas o quieres confirmar disponibilidad, escríbenos por WhatsApp al 7774 3979.'
 };
 
 /** Datos públicos de la tienda (nada personal / interno). Edita horarios si los publicas. */
@@ -1546,7 +1545,7 @@ const STORE_FACTS = {
   instagram: 'https://www.instagram.com/piiicosv',
   instagramHandle: '@piiicosv',
   email: 'picosvsupport@gmail.com',
-  whatsapp: ['7096 3564', '7326 3663'],
+  whatsapp: ['7774 3979'],
   envios: 'Pedidos en línea con retiro en sucursal o envío a domicilio en todo El Salvador.',
   // Si lo dejas vacío, el bot pide confirmar por WhatsApp (no inventa).
   horarios: '',
