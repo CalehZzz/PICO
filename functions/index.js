@@ -1675,8 +1675,19 @@ function buildSafeQuoteReply({ reply, identified, matches, alternatives }) {
     /\bstock\b|\b[A-Za-z0-9]{18,}\b|\bid\b\s*[:=]/i.test(String(reply || '')) ||
     /\b(con stock 0|sin stock|stock\s*0)\b/i.test(String(reply || ''));
 
+  const replyRaw = String(reply || '');
+  const deniesAvailableMatch = (matches || []).some((m) => {
+    const n = quoteNormName(m.name);
+    if (/\b(bateria|battery|lipo|litio)\b/.test(n) &&
+      /bater|litio|lipo/i.test(replyRaw) &&
+      /no (estan|están|hay|dispon|tenemos|contamos)/i.test(replyRaw)) {
+      return true;
+    }
+    return false;
+  });
+
   if (matches && matches.length && alternatives && alternatives.length) {
-    if (looksBroken) {
+    if (looksBroken || deniesAvailableMatch) {
       const names = matches.slice(0, 4).map((p) => p.name).join(', ');
       text = 'Encontré parte de lo que pediste (' + names +
         '). Para lo que falta te dejo alternativas abajo.';
@@ -1685,7 +1696,7 @@ function buildSafeQuoteReply({ reply, identified, matches, alternatives }) {
   }
 
   if (matches && matches.length) {
-    if (looksBroken) {
+    if (looksBroken || deniesAvailableMatch) {
       const names = matches.slice(0, 4).map((p) => p.name).join(', ');
       text = 'Encontré esto en inventario: ' + names +
         (matches.length > 4 ? ' y más opciones abajo.' : '.');
@@ -1805,23 +1816,22 @@ function expandFamilyMatches(matches, catalog, byId) {
 }
 
 /**
- * Si el cliente pide un tipo genérico ("breadboards", "leds", "arduinos")
- * y Gemini ya trajo al menos un match de ese tipo, agrega el resto con stock
- * cuyo nombre contiene ese término (cualquier producto, no solo breadboards).
+ * Solo completa líneas “seguras” (breadboard, arduino…).
+ * NUNCA expandir categorías amplias (resistencia, capacitor, batería, led genérico):
+ * pedían 10k y salían todas las resistencias del inventario.
  */
+const QUOTE_EXPAND_STEMS = {
+  breadboard: 1, protoboard: 1, arduino: 1, jumper: 1, jumpers: 1, dupont: 1
+};
+
 function expandQueryTypeMatches(matches, catalog, byId, message) {
   if (!matches || !matches.length) return matches || [];
-  const stop = {
-    el: 1, la: 1, los: 1, las: 1, un: 1, una: 1, de: 1, del: 1, y: 1, o: 1, que: 1,
-    me: 1, mi: 1, tienen: 1, tiene: 1, hay: 1, quiero: 1, necesito: 1, precio: 1,
-    cuanto: 1, cuesta: 1, por: 1, para: 1, favor: 1, hola: 1, stock: 1, modelo: 1
-  };
   const synonyms = { protoboard: 'breadboard', breadboard: 'protoboard', jumpers: 'dupont', dupont: 'jumper' };
   const raw = quoteNormName(message).split(/\s+/).filter(Boolean);
   const terms = [];
   raw.forEach((t) => {
-    if (t.length < 3 || stop[t]) return;
     const base = quoteSingular(t);
+    if (!QUOTE_EXPAND_STEMS[base] && !QUOTE_EXPAND_STEMS[t]) return;
     terms.push(base);
     if (synonyms[base]) terms.push(synonyms[base]);
   });
@@ -1839,6 +1849,51 @@ function expandQueryTypeMatches(matches, catalog, byId, message) {
     });
   });
   return out;
+}
+
+/** Ohmios normalizados desde "10k", "4.7 k", "10000". */
+function parseOhmValue(num, suffix) {
+  const n = parseFloat(num);
+  if (!(n > 0)) return null;
+  const s = String(suffix || '').toLowerCase();
+  if (s === 'k') return n * 1000;
+  if (s === 'm') return n * 1e6;
+  return n;
+}
+
+function ohmValuesInText(text) {
+  const t = quoteNormName(text);
+  const out = [];
+  const re = /\b(\d+(?:\.\d+)?)\s*([km])?\b/g;
+  let m;
+  while ((m = re.exec(t))) {
+    const v = parseOhmValue(m[1], m[2]);
+    if (v != null) out.push(v);
+  }
+  return out;
+}
+
+function isResistorLikeName(name) {
+  return /\bresistenc|\bresistor|\bohm\b|\bohms\b/.test(quoteNormName(name));
+}
+
+/**
+ * Si pidieron “resistencias 10k”, quita del listado otras resistencias (33k, 0.5 ohm…).
+ * No toca ESP32 ni el resto del multi-pedido.
+ */
+function refineValueSpecificMatches(matches, message) {
+  if (!matches || !matches.length) return matches || [];
+  const t = quoteNormName(message);
+  if (!/\bresistenc|\bresistor|\bohm\b/.test(t)) return matches;
+  const wanted = ohmValuesInText(t).filter((v) => v >= 1);
+  if (!wanted.length) return matches;
+
+  return matches.filter((item) => {
+    if (!isResistorLikeName(item.name)) return true;
+    const inName = ohmValuesInText(item.name);
+    if (!inName.length) return false;
+    return inName.some((v) => wanted.some((w) => Math.abs(v - w) / w < 0.02));
+  });
 }
 
 const QUOTE_OFFTOPIC_REPLY =
@@ -1889,11 +1944,14 @@ async function callGeminiQuote({ apiKey, message, imageBase64, imageMime, catalo
     'Solo usa ids del catálogo en matches/alternatives. Nunca inventes productos. ' +
     'available=false o stock=0 = no vendible: no va en matches/alternatives ni digas que “contamos con” eso. ' +
     'MATCHES: mismo producto/familia available=true (sinónimos: protoboard=breadboard, jumpers≈dupont, "esp"→ESP32/ESP8266). ' +
-    'VARIANTES: incluye todas las tallas/colores/packs available=true de la misma línea. ' +
+    'VARIANTES de talla/color/pack de LA MISMA línea (Breadboard Grande+Pequeña, LED Rojo+Azul). ' +
+    'NO metas otras resistencias/capacitores de distinto valor: “resistencia 10k” = solo 10k, no 33k ni 0.5 ohm. ' +
+    '“batería de litio” genérica: si hay LiPo/litio available=true → va en MATCHES (no digas que no hay). ' +
     'LM324 no es match de LM224N → alternatives. Capacitores: uF/V exacto; otro valor → alternatives. ' +
-    'ALTERNATIVES: solo ids available=true; reason = compatibilidad + 1 limitación. ' +
+    'DRV8825 u otro driver: alternativa solo si es otro driver de motor paso a paso real. ' +
+    'ALTERNATIVES: solo ids available=true; reason = compatibilidad + 1 limitación. No inventes mAh que el cliente no pidió. ' +
     'REPLY: español (tú), hasta ~4 frases si es multi. Sin ids, stock numérico ni precios. ' +
-    'En multi, resume qué sí hay y qué no. Si storeFaq y además cotizas, puedes mezclar en el reply. ' +
+    'En multi, resume con verdad según matches/alternatives finales (si hay litio en matches, no digas que no hay baterías). ' +
     'Foto: identified=nombre; si no es componente y no es FAQ, offTopic=true. Sin WhatsApp inventado: usa STORE_FACTS.';
 
   const userParts = [];
@@ -2094,15 +2152,32 @@ exports.cotizarConIA = functions
     let matches = hydrateQuoteItems(matchIds, byId, matchReasons)
       .filter(p => p.available);
     matches = expandFamilyMatches(matches, catalog, byId);
-    matches = expandQueryTypeMatches(matches, catalog, byId, message).slice(0, 10);
+    matches = expandQueryTypeMatches(matches, catalog, byId, message);
+    matches = refineValueSpecificMatches(matches, message);
 
     // Multi: pueden coexistir matches + alternatives (parte del pedido sí, parte no).
     const matchIdSet = new Set(matches.map((p) => p.id));
     let alternatives = hydrateQuoteItems(altIds, byId, altReasons)
       .filter(p => p.available)
       .filter(p => !matchIdSet.has(p.id))
-      .filter(p => p.reason && String(p.reason).trim().length >= 12)
-      .slice(0, 4);
+      .filter(p => p.reason && String(p.reason).trim().length >= 12);
+
+    // Pedido genérico “baterías de litio”: si Gemini la mandó como alt, es match.
+    const msgNorm = quoteNormName(message);
+    if (/\bbateria|\bbaterias|\blitio|\blipo|\bbattery/.test(msgNorm)) {
+      const promoted = [];
+      alternatives = alternatives.filter((a) => {
+        if (/\bbateria|\blitio|\blipo|\bbattery/.test(quoteNormName(a.name))) {
+          promoted.push(Object.assign({}, a, { reason: '' }));
+          return false;
+        }
+        return true;
+      });
+      matches = matches.concat(promoted);
+    }
+
+    matches = matches.slice(0, 10);
+    alternatives = alternatives.slice(0, 4);
 
     const identified = String(ai.identified || '').trim().slice(0, 200);
     let reply = buildSafeQuoteReply({

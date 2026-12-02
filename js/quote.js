@@ -464,9 +464,11 @@ function localQuoteFallback(message) {
       picked.push({ p, s: 450 });
     }
   });
+  // Solo líneas seguras (breadboard/arduino). Nunca expandir “resistencia” a todo el catálogo.
+  const expandStems = { breadboard: 1, protoboard: 1, arduino: 1, jumper: 1, jumpers: 1, dupont: 1 };
   terms.forEach((term) => {
     const base = term.length > 3 && term.endsWith('s') ? term.replace(/es$/, '').replace(/s$/, '') : term;
-    if (base.length < 3) return;
+    if (!expandStems[base] && !expandStems[term]) return;
     const re = new RegExp('\\b' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
     if (!picked.some((x) => re.test(String(x.p.name || '')))) return;
     products.forEach((p) => {
@@ -476,6 +478,40 @@ function localQuoteFallback(message) {
       picked.push({ p, s: 440 });
     });
   });
+
+  // Si pidieron 10k, no dejes otras resistencias coladas.
+  const qNorm = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/\bresistenc|\bresistor|\bohm\b/.test(qNorm)) {
+    const wanted = [];
+    const rx = /\b(\d+(?:\.\d+)?)\s*([km])?\b/gi;
+    let mm;
+    while ((mm = rx.exec(qNorm))) {
+      const n = parseFloat(mm[1]);
+      if (!(n > 0)) continue;
+      const s = (mm[2] || '').toLowerCase();
+      wanted.push(s === 'k' ? n * 1000 : s === 'm' ? n * 1e6 : n);
+    }
+    if (wanted.length) {
+      for (let i = picked.length - 1; i >= 0; i--) {
+        const nm = String(picked[i].p.name || '').toLowerCase();
+        if (!/\bresistenc|\bresistor|\bohm/.test(nm)) continue;
+        const got = [];
+        const rx2 = /\b(\d+(?:\.\d+)?)\s*([km])?\b/gi;
+        let m2;
+        while ((m2 = rx2.exec(nm))) {
+          const n = parseFloat(m2[1]);
+          if (!(n > 0)) continue;
+          const s = (m2[2] || '').toLowerCase();
+          got.push(s === 'k' ? n * 1000 : s === 'm' ? n * 1e6 : n);
+        }
+        const ok = got.some((v) => wanted.some((w) => Math.abs(v - w) / w < 0.02));
+        if (!ok) {
+          have.delete(picked[i].p.id);
+          picked.splice(i, 1);
+        }
+      }
+    }
+  }
 
   const matches = picked.slice(0, 8).map((x) => ({
     id: x.p.id,
