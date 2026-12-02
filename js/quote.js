@@ -5,8 +5,8 @@
 const QUOTE_WA_PRIMARY = 'https://wa.me/50377743979';
 const QUOTE_WA_LABEL = '7774 3979';
 const QUOTE_MAX_IMAGE_BYTES = 900000; // ~0.9 MB antes de base64
-// Mientras se prueba: solo admins ven el botón. Pon false para abrirlo a todos.
-const QUOTE_ADMIN_ONLY = true;
+// false = visible para todos. true = solo admins.
+const QUOTE_ADMIN_ONLY = false;
 
 let _quoteOpen = false;
 let _quoteBusy = false;
