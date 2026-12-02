@@ -1823,6 +1823,7 @@ body.quote-open{
   padding:10px 12px;font-family:var(--font);font-size:16px;line-height:1.35;
   color:var(--g900);background:#fff;
 }
+.quote-input::placeholder{color:var(--g400);font-size:16px;opacity:1}
 .quote-input:focus{outline:none;border-color:rgba(0,113,227,.45);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
 .quote-send{
   flex:none;width:42px;height:42px;border:none;border-radius:14px;cursor:pointer;
