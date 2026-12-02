@@ -67,7 +67,7 @@ function ensureQuoteUI() {
     <div class="quote-hd">
       <div>
         <h2 id="quoteTitle">Cotizar</h2>
-        <p class="quote-sub">Cotiza varios productos o pregunta por la tienda.</p>
+        <p class="quote-sub">Pregunta por un componente o sube una foto.</p>
       </div>
       <button type="button" class="xbtn" id="quoteCloseBtn" aria-label="Cerrar">✕</button>
     </div>
@@ -116,7 +116,7 @@ function ensureQuoteUI() {
 
   appendQuoteBubble(
     'bot',
-    'Hola, soy el cotizador de PICO. Puedes pedir varios componentes en un mensaje, subir una foto, o preguntar datos de la tienda (Instagram, WhatsApp, envíos…).'
+    'Hola, soy el cotizador de PICO. Dime qué necesitas o adjunta una foto del componente y te digo si hay stock, precio y alternativas.'
   );
 }
 
@@ -313,14 +313,24 @@ function bindQuoteAddButtons(root) {
 
 function looksLikeStoreFaqLocal(message) {
   const t = String(message || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  return /\b(instagram|insta\b|\big\b|horario|horarios|whatsapp|wasap|wsp|correo|email|e-mail|mail\b|envio|envios|domicilio|sucursal|ubicacion|donde quedan|donde estan|direccion|contacto|redes|telefono|telefonos|pagina|web\b|picosv)\b/.test(t);
+  return /\b(instagram|insta\b|\big\b|horario|horarios|whatsapp|wasap|wsp|correo|email|e-mail|mail\b|envio|envios|domicilio|sucursal|ubicacion|donde quedan|donde estan|direccion|contacto|redes|telefono|telefonos|pagina|web\b|picosv)\b/.test(t) ||
+    /\b(cuanto|cuando).{0,24}\b(tarda|tardan|demora|tiempo|llega|llegan)\b/.test(t) ||
+    /\b(tarda|tardan|demora|tiempo).{0,20}\b(envio|envios|entrega|pedido|domicilio)\b/.test(t) ||
+    /\b(tarda|tardan)\??\s*$/.test(t.trim());
 }
 
 function answerStoreFaqLocal(message) {
   const t = String(message || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const wa = QUOTE_WA_LABEL + ' / ' + QUOTE_WA_SECONDARY;
+  const asksTime =
+    /\b(cuanto|cuando).{0,24}\b(tarda|tardan|demora|tiempo|llega|llegan)\b/.test(t) ||
+    /\b(tarda|tardan|demora|tiempo).{0,20}\b(envio|envios|entrega|pedido|domicilio)\b/.test(t) ||
+    (/\b(tarda|tardan)\b/.test(t) && !/\b(horario|horarios)\b/.test(t));
   if (/\b(instagram|insta\b|\big\b|redes)\b/.test(t)) {
     return 'Nuestro Instagram es @piiicosv: https://www.instagram.com/piiicosv';
+  }
+  if (asksTime) {
+    return 'El envío a domicilio tarda de 1 a 2 días. También puedes retirar en sucursal.';
   }
   if (/\b(horario|horarios)\b/.test(t)) {
     return 'Para horarios de atención escríbenos por WhatsApp al ' + wa + '.';
@@ -331,7 +341,11 @@ function answerStoreFaqLocal(message) {
   if (/\b(correo|email|e-mail|mail\b)\b/.test(t)) {
     return 'Nuestro correo es picosvsupport@gmail.com.';
   }
-  if (/\b(envio|envios|domicilio|sucursal|ubicacion|donde quedan|donde estan|direccion)\b/.test(t)) {
+  if (/\b(envio|envios|domicilio)\b/.test(t)) {
+    return 'Pedidos en línea con retiro en sucursal o envío a domicilio en todo El Salvador. ' +
+      'El envío tarda de 1 a 2 días.';
+  }
+  if (/\b(sucursal|ubicacion|donde quedan|donde estan|direccion)\b/.test(t)) {
     return 'Pedidos en línea con retiro en sucursal o envío a domicilio en todo El Salvador. ¿Te cotizo algún componente?';
   }
   if (/\b(pagina|web\b|picosv)\b/.test(t)) {
