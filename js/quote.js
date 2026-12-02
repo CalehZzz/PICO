@@ -87,7 +87,7 @@ function ensureQuoteUI() {
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3l2-3h8l2 3h3a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
         </label>
       </div>
-      <textarea id="quoteInput" class="quote-input" rows="1" placeholder="Ej. ¿Tienen ESP32 y protoboard?" maxlength="800"></textarea>
+      <textarea id="quoteInput" class="quote-input" rows="1" placeholder="Ej. ESP32…" maxlength="800"></textarea>
       <button type="submit" class="quote-send" id="quoteSendBtn" aria-label="Enviar">→</button>
     </form>
   `;
