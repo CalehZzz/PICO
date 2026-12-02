@@ -1,0 +1,428 @@
+// ════════════════════════════════════════════════════════════════
+// PICO · Cotizador IA (panel + foto → Cloud Function cotizarConIA)
+// ════════════════════════════════════════════════════════════════
+
+const QUOTE_WA_PRIMARY = 'https://wa.me/50370963564';
+const QUOTE_WA_LABEL = '7096 3564';
+const QUOTE_WA_SECONDARY = '7326 3663';
+const QUOTE_MAX_IMAGE_BYTES = 900000; // ~0.9 MB antes de base64
+
+let _quoteOpen = false;
+let _quoteBusy = false;
+let _quoteImage = null; // { dataUrl, mime, name }
+
+function quoteEsc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function ensureQuoteUI() {
+  if (document.getElementById('quoteFab')) return;
+
+  const fab = document.createElement('button');
+  fab.type = 'button';
+  fab.id = 'quoteFab';
+  fab.className = 'quote-fab';
+  fab.setAttribute('aria-label', 'Cotizar productos');
+  fab.innerHTML = '<svg class="quote-fab-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg><span class="quote-fab-txt">Cotizar</span>';
+  fab.addEventListener('click', openQuotePanel);
+
+  const overlay = document.createElement('div');
+  overlay.id = 'quoteOverlay';
+  overlay.className = 'quote-overlay';
+  overlay.addEventListener('click', closeQuotePanel);
+
+  const panel = document.createElement('aside');
+  panel.id = 'quotePanel';
+  panel.className = 'quote-panel';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
+  panel.setAttribute('aria-labelledby', 'quoteTitle');
+  panel.innerHTML = `
+    <div class="quote-hd">
+      <div>
+        <h2 id="quoteTitle">Cotizar</h2>
+        <p class="quote-sub">Pregunta por un componente o sube una foto.</p>
+      </div>
+      <button type="button" class="xbtn" id="quoteCloseBtn" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="quote-msgs" id="quoteMsgs"></div>
+    <div class="quote-preview hidden" id="quotePreview">
+      <img id="quotePreviewImg" alt="Vista previa">
+      <button type="button" class="quote-preview-x" id="quoteClearImg" aria-label="Quitar imagen">✕</button>
+    </div>
+    <form class="quote-compose" id="quoteForm">
+      <label class="quote-attach" title="Adjuntar foto">
+        <input type="file" id="quoteFile" accept="image/*" capture="environment" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3l2-3h8l2 3h3a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </label>
+      <textarea id="quoteInput" class="quote-input" rows="1" placeholder="Ej. ¿Tienen ESP32 y protoboard?" maxlength="800"></textarea>
+      <button type="submit" class="quote-send" id="quoteSendBtn" aria-label="Enviar">→</button>
+    </form>
+  `;
+
+  document.body.appendChild(fab);
+  document.body.appendChild(overlay);
+  document.body.appendChild(panel);
+
+  document.getElementById('quoteCloseBtn').addEventListener('click', closeQuotePanel);
+  document.getElementById('quoteForm').addEventListener('submit', onQuoteSubmit);
+  document.getElementById('quoteFile').addEventListener('change', onQuoteFile);
+  document.getElementById('quoteClearImg').addEventListener('click', clearQuoteImage);
+
+  const ta = document.getElementById('quoteInput');
+  ta.addEventListener('input', () => {
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(120, ta.scrollHeight) + 'px';
+  });
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      onQuoteSubmit(e);
+    }
+  });
+
+  appendQuoteBubble(
+    'bot',
+    'Hola, soy el cotizador de PICO. Dime qué necesitas o adjunta una foto del componente y te digo si hay stock, precio y alternativas.'
+  );
+}
+
+function openQuotePanel() {
+  ensureQuoteUI();
+  _quoteOpen = true;
+  document.getElementById('quoteOverlay').classList.add('open');
+  document.getElementById('quotePanel').classList.add('open');
+  document.getElementById('quoteFab').classList.add('hidden');
+  setTimeout(() => {
+    const el = document.getElementById('quoteInput');
+    if (el) el.focus();
+  }, 220);
+}
+
+function closeQuotePanel() {
+  _quoteOpen = false;
+  const o = document.getElementById('quoteOverlay');
+  const p = document.getElementById('quotePanel');
+  const f = document.getElementById('quoteFab');
+  if (o) o.classList.remove('open');
+  if (p) p.classList.remove('open');
+  if (f) f.classList.remove('hidden');
+}
+
+function appendQuoteBubble(role, htmlOrText, isHtml) {
+  const box = document.getElementById('quoteMsgs');
+  if (!box) return null;
+  const div = document.createElement('div');
+  div.className = 'quote-bubble quote-bubble-' + role;
+  if (isHtml) div.innerHTML = htmlOrText;
+  else div.textContent = htmlOrText;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+
+function setQuoteBusy(on) {
+  _quoteBusy = !!on;
+  const btn = document.getElementById('quoteSendBtn');
+  const input = document.getElementById('quoteInput');
+  if (btn) btn.disabled = !!on;
+  if (input) input.disabled = !!on;
+}
+
+function clearQuoteImage() {
+  _quoteImage = null;
+  const wrap = document.getElementById('quotePreview');
+  const img = document.getElementById('quotePreviewImg');
+  const file = document.getElementById('quoteFile');
+  if (wrap) wrap.classList.add('hidden');
+  if (img) img.removeAttribute('src');
+  if (file) file.value = '';
+}
+
+function onQuoteFile(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  if (!/^image\//.test(file.type)) {
+    if (typeof showToast === 'function') showToast('Solo imágenes');
+    return;
+  }
+  compressQuoteImage(file).then((out) => {
+    _quoteImage = out;
+    const wrap = document.getElementById('quotePreview');
+    const img = document.getElementById('quotePreviewImg');
+    if (img) img.src = out.dataUrl;
+    if (wrap) wrap.classList.remove('hidden');
+  }).catch(() => {
+    if (typeof showToast === 'function') showToast('No se pudo leer la imagen');
+  });
+}
+
+function compressQuoteImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 1280;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxSide || h > maxSide) {
+          const scale = maxSide / Math.max(w, h);
+          w = Math.round(w * scale);
+          h = Math.round(h * scale);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        let q = 0.82;
+        let dataUrl = canvas.toDataURL('image/jpeg', q);
+        while (dataUrl.length > QUOTE_MAX_IMAGE_BYTES * 1.37 && q > 0.45) {
+          q -= 0.08;
+          dataUrl = canvas.toDataURL('image/jpeg', q);
+        }
+        resolve({ dataUrl, mime: 'image/jpeg', name: file.name || 'foto.jpg' });
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function formatMoneyQuote(n) {
+  const v = Number(n) || 0;
+  return '$' + v.toFixed(2);
+}
+
+function renderQuoteProducts(list, title) {
+  if (!list || !list.length) return '';
+  const cards = list.map((p) => {
+    const stockLbl = p.available
+      ? (p.stock <= 5 ? `Pocas · ${p.stock}` : `${p.stock} disp.`)
+      : 'Sin stock';
+    const reason = p.reason ? `<div class="quote-card-reason">${quoteEsc(p.reason)}</div>` : '';
+    const addBtn = p.available
+      ? `<button type="button" class="quote-add" data-quote-add="${quoteEsc(p.id)}">Agregar</button>`
+      : '';
+    return `<div class="quote-card">
+      <div class="quote-card-main">
+        <div class="quote-card-name">${quoteEsc(p.name)}</div>
+        <div class="quote-card-meta"><span>${formatMoneyQuote(p.price)}</span><span>${quoteEsc(stockLbl)}</span></div>
+        ${reason}
+      </div>
+      ${addBtn}
+    </div>`;
+  }).join('');
+  return `<div class="quote-block"><div class="quote-block-h">${quoteEsc(title)}</div>${cards}</div>`;
+}
+
+function renderContactFooter(contact) {
+  const phones = (contact && contact.phones) || [QUOTE_WA_LABEL, QUOTE_WA_SECONDARY];
+  const link = (contact && contact.waPrimary) || QUOTE_WA_PRIMARY;
+  const text = (contact && contact.footer) ||
+    ('Si tienes dudas o quieres confirmar disponibilidad, escríbenos por WhatsApp al ' +
+      phones.join(' o al ') + '.');
+  return `<div class="quote-contact">${quoteEsc(text)}
+    <a class="quote-wa" href="${quoteEsc(link)}" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+  </div>`;
+}
+
+function bindQuoteAddButtons(root) {
+  if (!root) return;
+  root.querySelectorAll('[data-quote-add]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-quote-add');
+      if (!id) return;
+      if (typeof addToCart === 'function') {
+        addToCart(id);
+        if (typeof showToast === 'function') showToast('Agregado al carrito');
+      } else if (typeof showToast === 'function') {
+        showToast('Abre el catálogo para agregar al carrito');
+      }
+    });
+  });
+}
+
+function localQuoteFallback(message) {
+  const q = String(message || '').trim();
+  const contact = {
+    phones: [QUOTE_WA_LABEL, QUOTE_WA_SECONDARY],
+    waPrimary: QUOTE_WA_PRIMARY,
+    footer: 'Si tienes dudas, escríbenos por WhatsApp al 7096 3564 o al 7326 3663.'
+  };
+  if (!q || typeof products === 'undefined' || !products.length) {
+    return {
+      reply: 'Aún no puedo usar la IA (falta configurar la llave). Mientras, prueba buscando en el catálogo o escríbenos por WhatsApp.',
+      matches: [],
+      alternatives: [],
+      contact
+    };
+  }
+
+  // Varias palabras útiles (arduino, protoboard…) en vez de exigir toda la frase.
+  const stop = { el:1, la:1, los:1, las:1, un:1, una:1, de:1, del:1, y:1, o:1, que:1, me:1, mi:1,
+    tienen:1, tiene:1, hay:1, quiero:1, necesito:1, precio:1, cuanto:1, cuesta:1, por:1, para:1,
+    favor:1, hola:1, buenas:1, ustedes:1, stock:1 };
+  const rawTokens = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const synonyms = { protoboard: 'breadboard', breadboard: 'protoboard', jumpers: 'dupont', dupont: 'jumper' };
+  const terms = [];
+  rawTokens.forEach((t) => {
+    if (t.length < 3 || stop[t]) return;
+    terms.push(t);
+    if (synonyms[t]) terms.push(synonyms[t]);
+  });
+  if (!terms.length) terms.push(q);
+
+  const best = new Map();
+  terms.forEach((term) => {
+    let scored = [];
+    if (typeof _parseSearchQuery === 'function' && typeof _scoreProduct === 'function') {
+      const parse = _parseSearchQuery(term);
+      // >=400 ≈ señal en nombre/etiqueta (no solo una mención floja en la descripción).
+      scored = products.map((p) => ({ p, s: _scoreProduct(p, parse) })).filter((x) => x.s >= 400);
+    } else {
+      scored = products
+        .filter((p) => String(p.name || '').toLowerCase().indexOf(term) !== -1)
+        .map((p) => ({ p, s: 500 }));
+    }
+    scored.forEach((x) => {
+      const prev = best.get(x.p.id);
+      if (!prev || x.s > prev.s) best.set(x.p.id, x);
+    });
+  });
+
+  const ranked = Array.from(best.values()).sort((a, b) => b.s - a.s);
+  const stockOf = (p) => (typeof stockMap !== 'undefined' && stockMap[p.id] != null ? stockMap[p.id] : (p.stock || 0));
+  const withStock = ranked.filter((x) => stockOf(x.p) > 0);
+  const matches = withStock.slice(0, 6).map((x) => ({
+    id: x.p.id,
+    name: x.p.name,
+    price: x.p.price,
+    stock: stockOf(x.p),
+    available: true,
+    img: x.p.img || '',
+    reason: ''
+  }));
+  const alternatives = (!matches.length
+    ? ranked.filter((x) => stockOf(x.p) > 0).slice(0, 3)
+    : []
+  ).map((x) => ({
+    id: x.p.id,
+    name: x.p.name,
+    price: x.p.price,
+    stock: stockOf(x.p),
+    available: true,
+    img: x.p.img || '',
+    reason: 'Coincidencia local (IA no disponible)'
+  }));
+
+  return {
+    reply: matches.length
+      ? 'Encontré esto en el catálogo (modo local mientras se configura la IA):'
+      : (alternatives.length
+        ? 'No vi una coincidencia exacta; estas opciones tienen stock:'
+        : 'No encontré ese producto en el catálogo cargado.'),
+    matches,
+    alternatives,
+    identified: q,
+    contact
+  };
+}
+
+async function requestQuote(message, image) {
+  const payload = { message: message || '' };
+  if (image && image.dataUrl) {
+    payload.imageBase64 = image.dataUrl;
+    payload.imageMime = image.mime || 'image/jpeg';
+  }
+  try {
+    const fn = firebase.functions().httpsCallable('cotizarConIA');
+    const res = await fn(payload);
+    return res && res.data;
+  } catch (err) {
+    console.warn('cotizarConIA', err && err.code, err && err.message);
+    // Sin función desplegada, sin API key, o fallo de red → texto usa catálogo local.
+    if (!image) return localQuoteFallback(message);
+    return {
+      reply: 'Para reconocer fotos hay que configurar Gemini en el servidor. Mientras, descríbeme el componente por texto o escríbenos por WhatsApp.',
+      matches: [],
+      alternatives: [],
+      contact: {
+        phones: [QUOTE_WA_LABEL, QUOTE_WA_SECONDARY],
+        waPrimary: QUOTE_WA_PRIMARY,
+        footer: 'Si tienes dudas, escríbenos por WhatsApp al 7096 3564 o al 7326 3663.'
+      }
+    };
+  }
+}
+
+async function onQuoteSubmit(ev) {
+  ev.preventDefault();
+  if (_quoteBusy) return;
+  const input = document.getElementById('quoteInput');
+  const message = (input && input.value || '').trim();
+  if (!message && !_quoteImage) {
+    if (typeof showToast === 'function') showToast('Escribe algo o adjunta una foto');
+    return;
+  }
+
+  let userHtml = message ? quoteEsc(message) : '<em>Foto adjunta</em>';
+  if (_quoteImage) {
+    userHtml = (message ? quoteEsc(message) + '<br>' : '') +
+      `<img class="quote-thumb" src="${quoteEsc(_quoteImage.dataUrl)}" alt="Tu foto">`;
+  }
+  appendQuoteBubble('user', userHtml, true);
+
+  const pending = appendQuoteBubble('bot', 'Revisando inventario…');
+  setQuoteBusy(true);
+
+  const img = _quoteImage;
+  if (input) {
+    input.value = '';
+    input.style.height = 'auto';
+  }
+  clearQuoteImage();
+
+  try {
+    const data = await requestQuote(message, img);
+    if (pending && pending.parentNode) pending.parentNode.removeChild(pending);
+
+    let html = `<div class="quote-reply-text">${quoteEsc(data.reply || '')}</div>`;
+    if (data.identified) {
+      html += `<div class="quote-identified">Detecté: <b>${quoteEsc(data.identified)}</b></div>`;
+    }
+    html += renderQuoteProducts(data.matches, 'En inventario');
+    html += renderQuoteProducts(data.alternatives, 'Alternativas con stock');
+    html += renderContactFooter(data.contact);
+
+    const bubble = appendQuoteBubble('bot', html, true);
+    bindQuoteAddButtons(bubble);
+  } catch (e) {
+    if (pending && pending.parentNode) pending.parentNode.removeChild(pending);
+    appendQuoteBubble(
+      'bot',
+      'No pude cotizar ahora. Intenta de nuevo o escríbenos al 7096 3564 / 7326 3663 por WhatsApp.',
+      false
+    );
+  } finally {
+    setQuoteBusy(false);
+  }
+}
+
+// Inyectar en todas las páginas con chrome de tienda (no en pantallas vacías)
+(function initQuoteWidget() {
+  function go() {
+    if (!document.body) return;
+    ensureQuoteUI();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
+  else go();
+})();
