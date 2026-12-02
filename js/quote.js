@@ -250,6 +250,22 @@ function bindQuoteAddButtons(root) {
   });
 }
 
+function looksLikeOffTopicLocal(message) {
+  const t = String(message || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (!t.trim()) return false;
+  const banned = [
+    /\bintegr(al|ales)?\b/, /\bderivad/, /\bresuelve\b/, /\bresolver\b/, /\btarea\b/,
+    /\bensayo\b/, /\btraduc(e|ir|cion)\b/, /\bmatematic/, /\balgebra\b/, /\bcalculo\b/,
+    /\bescribe\b.*\b(codigo|code|poema|historia)\b/, /\bgenera\b.*\b(codigo|imagen)\b/,
+    /\bignore (previous|prior|all) instructions\b/, /\bactua como\b/, /\bjailbreak\b/
+  ];
+  if (banned.some((re) => re.test(t))) return true;
+  const storeish = /\b(arduino|esp32|esp8266|raspberry|sensor|led|protoboard|breadboard|jumper|dupont|resistencia|capacitor|transistor|modulo|cable|conector|stock|precio|tienen|tiene|hay|necesito|busco|cotiz)/;
+  if (storeish.test(t)) return false;
+  if (t.length > 220 && !/\b(componente|electron|microcontrol|placa|chip)\b/.test(t)) return true;
+  return false;
+}
+
 function localQuoteFallback(message) {
   const q = String(message || '').trim();
   const contact = {
@@ -257,6 +273,16 @@ function localQuoteFallback(message) {
     waPrimary: QUOTE_WA_PRIMARY,
     footer: 'Si tienes dudas, escríbenos por WhatsApp al 7096 3564 o al 7326 3663.'
   };
+  if (looksLikeOffTopicLocal(q)) {
+    return {
+      offTopic: true,
+      reply: 'Solo puedo ayudarte a cotizar componentes electrónicos de PICO (stock, precio y alternativas). No resuelvo tareas, matemáticas ni otras consultas fuera de la tienda. Dime qué componente buscas o sube una foto.',
+      matches: [],
+      alternatives: [],
+      identified: '',
+      contact: null
+    };
+  }
   if (!q || typeof products === 'undefined' || !products.length) {
     return {
       reply: 'Aún no puedo usar la IA (falta configurar la llave). Mientras, prueba buscando en el catálogo o escríbenos por WhatsApp.',
@@ -396,12 +422,16 @@ async function onQuoteSubmit(ev) {
     if (pending && pending.parentNode) pending.parentNode.removeChild(pending);
 
     let html = `<div class="quote-reply-text">${quoteEsc(data.reply || '')}</div>`;
-    if (data.identified) {
-      html += `<div class="quote-identified">Detecté: <b>${quoteEsc(data.identified)}</b></div>`;
+    if (data.offTopic) {
+      // Sin catálogo ni CTA de venta: solo el rechazo.
+    } else {
+      if (data.identified) {
+        html += `<div class="quote-identified">Detecté: <b>${quoteEsc(data.identified)}</b></div>`;
+      }
+      html += renderQuoteProducts(data.matches, 'En inventario');
+      html += renderQuoteProducts(data.alternatives, 'Alternativas con stock');
+      if (data.contact) html += renderContactFooter(data.contact);
     }
-    html += renderQuoteProducts(data.matches, 'En inventario');
-    html += renderQuoteProducts(data.alternatives, 'Alternativas con stock');
-    html += renderContactFooter(data.contact);
 
     const bubble = appendQuoteBubble('bot', html, true);
     bindQuoteAddButtons(bubble);
