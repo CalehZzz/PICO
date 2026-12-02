@@ -1641,14 +1641,17 @@ async function callGeminiQuote({ apiKey, message, imageBase64, imageMime, catalo
     'PASO MENTAL OBLIGATORIO antes de sugerir: (1) ¿qué componente pidió / aparece en la foto? ' +
     '(2) ¿para qué sirve normalmente? (3) ¿qué del catálogo ES ese mismo tipo de pieza (o sinónimo claro)? ' +
     '(4) solo si eso no está o stock=0, ¿qué otra pieza del catálogo podría SUSTITUIRLA en un proyecto típico y con qué limitaciones? ' +
-    'MATCHES: el producto pedido o el mismo tipo (sinónimos: protoboard=breadboard, jumpers≈dupont, "esp"→ESP32/ESP8266 si aplica). ' +
+    'MATCHES: solo el mismo modelo / mismo tipo exacto del catálogo (sinónimos: protoboard=breadboard, jumpers≈dupont, "esp"→ESP32/ESP8266). ' +
+    'Un LM324 NO es match de un LM224N: eso va en alternatives. ' +
     'Si hay al menos un match con stock>0: alternatives DEBE ser []. No rellenes alternativas “por si acaso”. ' +
-    'ALTERNATIVES: solo cuando NO hay match usable (no existe o stock=0). Tiene que ser un reemplazo funcional real. ' +
-    'Ejemplos buenos: no hay jumpers Dupont → cable AWG 22 (explica que hay que cortar/pelar); no hay ESP32 → ESP8266 si sirve para WiFi básico (explica diferencias). ' +
-    'Ejemplos MALOS (prohibido): sensor ultrasónico / LED / módulo que solo menciona ESP32 en la descripción; ' +
-    'cualquier cosa que “se usa con” el componente pero no lo reemplaza; coincidencia de texto suelta en desc. ' +
-    'En alternatives.reason explica EN QUÉ lo sustituye y EN QUÉ NO (1 frase clara). Si no estás seguro de que sustituya, no lo pongas. ' +
-    'Foto: si es componente, identifícalo y cotízalo; si no es componente, offTopic=true. ' +
+    'ALTERNATIVES: solo cuando el modelo exacto NO está en el catálogo o stock=0. Tiene que ser un reemplazo funcional real. ' +
+    'Ejemplos buenos: no hay LM224N → LM324 (mismo tipo de op-amp cuádruple; resume 1 diferencia clave, p.ej. rango de voltaje/consumo); ' +
+    'no hay jumpers Dupont → cable AWG 22 (hay que cortar/pelar); no hay ESP32 → ESP8266 si alcanza para WiFi básico. ' +
+    'Ejemplos MALOS (prohibido): sensor/LED/módulo que solo menciona el chip en la descripción; cosas que “se usan con” pero no lo reemplazan. ' +
+    'En alternatives.reason: diferencia resumida (compatibilidad + 1 limitación). Si no estás seguro, no lo pongas. ' +
+    'REPLY cuando hay alternativas y no hay match: di CLARO que ese modelo específico NO lo tenemos, nómbralo (identified), ' +
+    'y que pueden usar la alternativa recomendada; resume la diferencia en 1 frase. No digas que “detectaste X” como si lo vendiéramos. ' +
+    'Foto: si es componente, identifícalo (identified=nombre del chip/pieza) y cotízalo; si no es componente, offTopic=true. ' +
     'reply corto en español (tú), amable, sin listar precios ni WhatsApp.';
 
   const userParts = [];
@@ -1826,11 +1829,21 @@ exports.cotizarConIA = functions
         .slice(0, 4);
     }
 
-    const reply = String(ai.reply || 'Esto es lo que encontré en inventario.').trim();
+    const identified = String(ai.identified || '').trim().slice(0, 200);
+    let reply = String(ai.reply || 'Esto es lo que encontré en inventario.').trim();
+    // Deja explícito que el modelo pedido no está, si solo hay sustitutos.
+    if (!matches.length && alternatives.length && identified) {
+      const alreadyClear = /no (tenemos|contamos|disponemos)|no (está|esta) en (el )?inventario|no hay (stock|existencia)/i.test(reply);
+      if (!alreadyClear) {
+        reply = 'No tenemos el modelo exacto "' + identified + '" en inventario. ' +
+          'Puedes usar esta alternativa (revisa la diferencia abajo).';
+      }
+    }
     return {
       ok: true,
       offTopic: false,
-      identified: String(ai.identified || '').slice(0, 200),
+      identified,
+      exactAvailable: matches.length > 0,
       reply,
       matches: matches.slice(0, 6),
       alternatives,
