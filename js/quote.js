@@ -330,8 +330,7 @@ function answerStoreFaqLocal(message) {
     return 'Nuestro Instagram es @piiicosv: https://www.instagram.com/piiicosv';
   }
   if (asksTime) {
-    return 'El tiempo de envío a domicilio depende de tu zona. Escríbenos por WhatsApp al ' +
-      wa + ' y te confirmamos cuánto tarda tu pedido. También puedes retirar en sucursal.';
+    return 'El envío a domicilio tarda de 1 a 2 días. También puedes retirar en sucursal.';
   }
   if (/\b(horario|horarios)\b/.test(t)) {
     return 'Para horarios de atención escríbenos por WhatsApp al ' + wa + '.';
@@ -344,7 +343,7 @@ function answerStoreFaqLocal(message) {
   }
   if (/\b(envio|envios|domicilio)\b/.test(t)) {
     return 'Pedidos en línea con retiro en sucursal o envío a domicilio en todo El Salvador. ' +
-      'Para el tiempo de entrega de tu zona, escríbenos al ' + wa + '.';
+      'El envío tarda de 1 a 2 días.';
   }
   if (/\b(sucursal|ubicacion|donde quedan|donde estan|direccion)\b/.test(t)) {
     return 'Pedidos en línea con retiro en sucursal o envío a domicilio en todo El Salvador. ¿Te cotizo algún componente?';

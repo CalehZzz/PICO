@@ -1550,8 +1550,7 @@ const STORE_FACTS = {
   envios: 'Pedidos en línea con retiro en sucursal o envío a domicilio en todo El Salvador.',
   // Si lo dejas vacío, el bot pide confirmar por WhatsApp (no inventa).
   horarios: '',
-  // Ej: 'El envío a domicilio suele tardar 1–3 días hábiles según la zona.'
-  tiempoEnvio: ''
+  tiempoEnvio: 'El envío a domicilio tarda de 1 a 2 días.'
 };
 
 function quoteNormText(message) {
@@ -1589,7 +1588,9 @@ function answerStoreFaq(message) {
   }
   // Tiempo de envío / “¿cuánto tardan?” — antes que horarios o envíos genéricos.
   if (asksTime) {
-    if (STORE_FACTS.tiempoEnvio) return STORE_FACTS.tiempoEnvio;
+    if (STORE_FACTS.tiempoEnvio) {
+      return STORE_FACTS.tiempoEnvio + ' También puedes retirar en sucursal.';
+    }
     return 'El tiempo de envío a domicilio depende de tu zona. ' +
       'Escríbenos por WhatsApp al ' + wa + ' y te confirmamos cuánto tarda tu pedido. ' +
       'También puedes retirar en sucursal.';
@@ -1606,7 +1607,7 @@ function answerStoreFaq(message) {
   }
   if (/\b(envio|envios|domicilio)\b/.test(t)) {
     return STORE_FACTS.envios +
-      ' Para el tiempo de entrega de tu zona, escríbenos al ' + wa + '.';
+      (STORE_FACTS.tiempoEnvio ? (' ' + STORE_FACTS.tiempoEnvio) : (' Para el tiempo de entrega, escríbenos al ' + wa + '.'));
   }
   if (/\b(sucursal|ubicacion|donde quedan|donde estan|direccion)\b/.test(t)) {
     return STORE_FACTS.envios + ' ¿Te cotizo algún componente?';
