@@ -495,6 +495,22 @@ function _renderVisibleSlice() {
 let _pdSelectedVariantId = null;
 let _pdActiveGroupId = null;
 let _pdSelectedColorId = null; // id dentro de product.groupColors
+let _pdGalleryUrls = []; // fotos del modal (portada + extras)
+
+function selectProductGalleryImg(index) {
+  const i = parseInt(index, 10);
+  if (!isFinite(i) || i < 0 || i >= _pdGalleryUrls.length) return;
+  const url = _pdGalleryUrls[i];
+  if (!url) return;
+  const img = document.querySelector('#productDetailBody .pd-img img');
+  if (img) {
+    img.style.display = '';
+    img.src = url;
+  }
+  document.querySelectorAll('#productDetailBody .pd-thumb').forEach((el, idx) => {
+    el.classList.toggle('is-active', idx === i);
+  });
+}
 let _pdColorProductId = null;  // producto raíz con groupColors
 
 // Actualiza ambos paginadores (superior e inferior) a la vez.
@@ -841,6 +857,10 @@ function _fillProductDetailModal(p, g, opts) {
   const oldP    = typeof p.price === 'number' ? p.price : 0;
   const displayName = g ? (g.name || p.groupName || p.name) : p.name;
   const displayImg = (selectedColor && selectedColor.imageUrl) || p.img || '';
+  const gallery = (typeof productGalleryUrls === 'function')
+    ? productGalleryUrls(p, selectedColor)
+    : (displayImg ? [displayImg] : []);
+  _pdGalleryUrls = gallery.slice();
 
   if (shell) {
     shell.classList.toggle('has-fire', pct > 0);
@@ -858,6 +878,18 @@ function _fillProductDetailModal(p, g, opts) {
   const imgHtml = displayImg
     ? `<img src="${_pdEsc(displayImg)}" alt="${_pdEsc(displayName)}" width="480" height="280" decoding="async" fetchpriority="high" onerror="this.style.display='none';this.parentNode.innerHTML='${_pdEsc(p.e || '')}'">`
     : _pdEsc(p.e || '');
+
+  // Miniaturas solo si hay fotos extra (galería > 1).
+  const thumbsHtml = gallery.length > 1
+    ? `<div class="pd-thumbs" role="list" aria-label="Fotos del producto">` +
+        gallery.map((url, i) =>
+          `<button type="button" class="pd-thumb${i === 0 ? ' is-active' : ''}" role="listitem"` +
+            ` aria-label="Foto ${i + 1}" onclick="selectProductGalleryImg(${i})">` +
+            `<img src="${_pdEsc(url)}" alt="" loading="lazy" decoding="async" onerror="this.parentElement.style.display='none'">` +
+          `</button>`
+        ).join('') +
+      `</div>`
+    : '';
 
   const descHtml = (p.desc && p.desc.trim())
     ? `<div class="pd-desc">${_pdEsc(p.desc)}</div>`
@@ -891,6 +923,7 @@ function _fillProductDetailModal(p, g, opts) {
 
   body.innerHTML =
     `<div class="pd-img">${imgHtml}${_discountTagHtml(pct, 'lg')}</div>` +
+    thumbsHtml +
     imgScaleCtrl +
     `<div class="pd-tags">` +
       `<span class="pd-tag">${_pdEsc(p.cat)}</span>` +
