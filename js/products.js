@@ -73,6 +73,35 @@ function normalizeImageScale(v) {
   return Math.max(50, Math.min(100, Math.round(n)));
 }
 
+/** Fotos extra del inventario (`imageUrls`). Sin duplicar la portada. Máx. 8. */
+function normalizeExtraImageUrls(raw, primaryUrl) {
+  const primary = (primaryUrl != null && String(primaryUrl).trim()) ? String(primaryUrl).trim() : '';
+  const seen = new Set(primary ? [primary] : []);
+  const out = [];
+  (Array.isArray(raw) ? raw : []).forEach(u => {
+    const s = (u != null && String(u).trim()) ? String(u).trim() : '';
+    if (!s || seen.has(s)) return;
+    seen.add(s);
+    out.push(s);
+  });
+  return out.slice(0, 8);
+}
+
+/** Galería del modal: portada (o color) + extras, sin duplicados. */
+function productGalleryUrls(p, selectedColor) {
+  const main = (selectedColor && selectedColor.imageUrl) || (p && p.img) || '';
+  const extras = (p && Array.isArray(p.imgs)) ? p.imgs : [];
+  const out = [];
+  const seen = new Set();
+  [main, ...extras].forEach(u => {
+    const s = (u != null && String(u).trim()) ? String(u).trim() : '';
+    if (!s || seen.has(s)) return;
+    seen.add(s);
+    out.push(s);
+  });
+  return out;
+}
+
 /**
  * Convierte docs crudos (caché o Firestore) en el modelo en memoria y pinta el catálogo.
  * opts.keepPage: no resetear paginación (útil tras sync en segundo plano).
@@ -118,13 +147,16 @@ function applyRawProducts(rawProducts, opts) {
     const variantColor = (d.variantColor && String(d.variantColor).trim()) ? String(d.variantColor).trim() : '';
     // false = deshabilitada en inventario (p.ej. sin stock de ese color). Ausente = habilitada.
     const variantEnabled = d.variantEnabled === false ? false : true;
+    const primaryImg = d.imageUrl || '';
     const p = {
       id:    d.id,
       name:  d.name  || 'Producto',
       price: typeof d.price === 'number' ? d.price : 0,
       cost:  typeof d.cost  === 'number' ? d.cost  : 0,
       desc:  d.desc  || '',
-      img:   d.imageUrl || '',
+      img:   primaryImg,
+      // Fotos extra del inventario (galería del modal si hay).
+      imgs:  normalizeExtraImageUrls(d.imageUrls, primaryImg),
       // Orden manual decidido por el admin (menor = aparece primero). null = automático.
       orden: (typeof d.orden === 'number' && isFinite(d.orden)) ? d.orden : null,
       // Descuento de oferta en tienda (inventario). 0 = sin oferta.
@@ -209,8 +241,11 @@ function _productsDataSig(rawProducts) {
     if (ts > maxTs) maxTs = ts;
     const scale = normalizeImageScale(d.imageScale);
     const stock = readProductStock(d);
+    const extras = Array.isArray(d.imageUrls)
+      ? d.imageUrls.map(u => String(u || '').trim()).filter(Boolean).join(',')
+      : '';
     return d.id + ':' + (d.price || 0) + ':' + stock + ':' + scale + ':' +
-      (d.imageUrl || '') + ':' + (d.name || '') + ':' + (d.descuentoPct || 0) + ':' +
+      (d.imageUrl || '') + ':' + extras + ':' + (d.name || '') + ':' + (d.descuentoPct || 0) + ':' +
       (d.tienePines === true ? 1 : 0) + ':' + (d.pinesSoldados === true ? 1 : 0);
   });
   parts.sort();
