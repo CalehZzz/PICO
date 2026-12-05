@@ -2065,55 +2065,6 @@ body.holiday-theme:not(.discount-mode) nav::after{
 }
 @keyframes holidayTwinkle{from{opacity:.45;filter:brightness(.85)}to{opacity:1;filter:brightness(1.35)}}
 
-/* Hero: tarjeta-regalo (cintas en bordes, lazo arriba — sin tapar texto) */
-body.holiday-theme .cat-hero.holiday-hero{
-  position:relative;
-  padding:36px 28px 28px;
-  border-radius:28px;
-  background:linear-gradient(145deg,#fffdf8 0%,#fff6ea 55%,#fff0e0 100%);
-  border:2px solid rgba(178,34,34,.3);
-  box-shadow:0 16px 40px rgba(30,50,24,.08), inset 0 0 0 6px rgba(212,160,23,.12);
-  overflow:visible;
-}
-/* Cinta superior */
-body.holiday-theme .cat-hero.holiday-hero::before{
-  content:'';position:absolute;left:0;right:0;top:0;height:14px;
-  border-radius:26px 26px 0 0;
-  background:linear-gradient(180deg,#9e1c1c,#c03028 40%,#e85a4f 55%,#c03028);
-  pointer-events:none;
-}
-/* Cinta lateral izquierda */
-body.holiday-theme .cat-hero.holiday-hero::after{
-  content:'';position:absolute;left:0;top:0;bottom:0;width:14px;
-  border-radius:26px 0 0 26px;
-  background:linear-gradient(90deg,#9e1c1c,#c03028 40%,#e85a4f 55%,#c03028);
-  pointer-events:none;
-}
-body.holiday-theme .holiday-hero-bow{
-  position:absolute;left:50%;top:-22px;z-index:4;pointer-events:none;
-  width:56px;height:56px;transform:translateX(-50%);
-}
-body.holiday-theme .holiday-hero-bow img{
-  width:100%;height:100%;object-fit:contain;
-  filter:drop-shadow(0 4px 8px rgba(0,0,0,.22));
-  animation:holidayBowPulse 2.8s ease-in-out infinite;
-}
-@keyframes holidayBowPulse{
-  0%,100%{transform:scale(1) rotate(-2deg)}
-  50%{transform:scale(1.07) rotate(2deg)}
-}
-body.holiday-theme .holiday-hero-corner{
-  position:absolute;z-index:3;pointer-events:none;width:44px;height:auto;
-  filter:drop-shadow(0 2px 4px rgba(0,0,0,.12));
-}
-body.holiday-theme .holiday-hero-corner.is-tl{top:18px;right:16px;left:auto;transform:rotate(12deg)}
-body.holiday-theme .holiday-hero-corner.is-br{bottom:12px;right:16px;transform:rotate(10deg)}
-/* Empujar eyebrow lejos de la cinta izquierda */
-body.holiday-theme .cat-hero.holiday-hero .cat-hero-eyebrow{margin-left:8px}
-body.holiday-theme .cat-hero.holiday-hero .cat-hero-eyebrow,
-body.holiday-theme .cat-hero.holiday-hero .cat-hero-title,
-body.holiday-theme .cat-hero.holiday-hero .cat-hero-sub{position:relative;z-index:2}
-
 /* Título de catálogo: bastón como acento */
 body.holiday-theme:not(.discount-mode) .cat-title{
   position:relative;padding-left:34px;
@@ -2248,36 +2199,13 @@ body.holiday-theme:not(.discount-mode) .quote-add{
   border:1.5px solid #b22222;
 }
 
-/* Banner “temporada” bajo el nav */
-body.holiday-theme .holiday-season-bar{
-  display:flex;align-items:center;justify-content:center;gap:10px;
-  margin:10px 16px 0;padding:8px 16px;
-  border-radius:999px;
-  background:linear-gradient(90deg,#fffdf8,#fff3e4,#fffdf8);
-  border:1.5px solid rgba(178,34,34,.28);
-  color:#8b1a1a;font-size:.78rem;font-weight:700;letter-spacing:.02em;
-  box-shadow:0 4px 14px rgba(178,34,34,.08);
-}
-body.holiday-theme .holiday-season-bar img{
-  width:18px;height:18px;object-fit:contain;
-}
-body.holiday-theme .holiday-season-bar .dot{
-  width:6px;height:6px;border-radius:50%;background:#c03028;
-  box-shadow:10px 0 #d4a017,20px 0 #2e5a27,-10px 0 #3b82f6;
-  margin:0 8px;
-}
-
 @media (max-width:720px){
   body.holiday-theme .holiday-garland{top:-14px;height:28px}
   body.holiday-theme .holiday-garland img{height:28px}
   body.holiday-theme .holiday-nav-ornament{display:none}
-  body.holiday-theme .cat-hero.holiday-hero{padding:20px 16px}
-  body.holiday-theme .holiday-hero-bow{width:48px;height:48px}
-  body.holiday-theme .holiday-hero-corner{width:36px}
 }
 @media (prefers-reduced-motion: reduce){
   body.holiday-theme .holiday-nav-ornament,
-  body.holiday-theme .holiday-hero-bow img,
   body.holiday-theme:not(.discount-mode) nav::after{animation:none!important}
 }
 

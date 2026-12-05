@@ -75,33 +75,6 @@ function ensureHolidayDecor() {
     nav.appendChild(right);
   }
 
-  if (!document.querySelector('.holiday-season-bar')) {
-    const bar = document.createElement('div');
-    bar.className = 'holiday-season-bar';
-    bar.setAttribute('aria-hidden', 'true');
-    bar.innerHTML =
-      '<img src="/imagenes/holiday/star.svg" alt="">' +
-      '<span>Temporada navideña · regalos con envío a todo El Salvador</span>' +
-      '<span class="dot"></span>' +
-      '<img src="/imagenes/holiday/holly.png" alt="">';
-    const navEl = document.getElementById('mainNav');
-    if (navEl && navEl.parentNode) navEl.insertAdjacentElement('afterend', bar);
-    else document.body.insertAdjacentElement('afterbegin', bar);
-  }
-
-  const hero = document.querySelector('.cat-hero');
-  if (hero && !hero.classList.contains('holiday-hero')) {
-    hero.classList.add('holiday-hero');
-    const extras = document.createElement('div');
-    extras.className = 'holiday-hero-extras';
-    extras.setAttribute('aria-hidden', 'true');
-    extras.innerHTML =
-      '<div class="holiday-hero-bow"><img src="/imagenes/holiday/gift.png" alt=""></div>' +
-      '<img class="holiday-hero-corner is-tl" src="/imagenes/holiday/holly.png" alt="">' +
-      '<img class="holiday-hero-corner is-br" src="/imagenes/holiday/candy.png" alt="">';
-    hero.appendChild(extras);
-  }
-
   const title = document.querySelector('.cat-title');
   if (title && !title.querySelector('.holiday-title-holly')) {
     const img = document.createElement('img');
