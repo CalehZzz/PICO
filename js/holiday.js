@@ -1,21 +1,41 @@
 // ════════════════════════════════════════════════════════════════
 // PICO · Tema navideño (preview solo admins)
-// Activa nieve, logo y clase body.holiday-theme cuando isAdmin.
+// Nieve, logo, trineo-carrito con regalos y decoraciones.
 // ════════════════════════════════════════════════════════════════
 
 const HOLIDAY_LOGO_URL = '/logo-christmas.png';
+const HOLIDAY_SLEIGH_URL = '/imagenes/holiday/sleigh.png';
+const HOLIDAY_GIFT_URLS = [
+  '/imagenes/holiday/gift.png',
+  '/imagenes/holiday/gift-green.svg',
+  '/imagenes/holiday/gift-blue.svg',
+  '/imagenes/holiday/gift-gold.svg'
+];
+
 try { (new Image()).src = HOLIDAY_LOGO_URL; } catch (_) {}
+try { (new Image()).src = HOLIDAY_SLEIGH_URL; } catch (_) {}
+HOLIDAY_GIFT_URLS.forEach(u => { try { (new Image()).src = u; } catch (_) {} });
 
 let _holidaySnowRaf = null;
 let _holidaySnowCtx = null;
 let _holidayFlakes = null;
+let _holidayLastCartCount = 0;
+let _holidaySavedCartIco = null;
 
 function setHolidayTheme(on) {
   const want = !!on;
   const had = document.body.classList.contains('holiday-theme');
   document.body.classList.toggle('holiday-theme', want);
-  if (want) startHolidaySnow();
-  else stopHolidaySnow();
+  if (want) {
+    startHolidaySnow();
+    ensureHolidayDecor();
+    ensureHolidaySleighCart();
+    updateHolidaySleighGifts();
+  } else {
+    stopHolidaySnow();
+    removeHolidayDecor();
+    restoreHolidaySleighCart();
+  }
   if (want !== had || want) {
     if (typeof _syncDiscountBrandLogo === 'function') _syncDiscountBrandLogo();
     else _syncHolidayBrandLogoFallback();
@@ -32,6 +52,168 @@ function _syncHolidayBrandLogoFallback() {
   img.alt = holiday ? 'PICO Navidad' : 'PICO';
 }
 
+// ─── Decoraciones fijas (luces, corona, holly, bastón) ───
+function ensureHolidayDecor() {
+  if (document.getElementById('holidayDecor')) return;
+  const wrap = document.createElement('div');
+  wrap.id = 'holidayDecor';
+  wrap.className = 'holiday-decor';
+  wrap.setAttribute('aria-hidden', 'true');
+  wrap.innerHTML =
+    '<img class="holiday-lights" src="/imagenes/holiday/lights.png" alt="">' +
+    '<img class="holiday-holly holiday-holly-tl" src="/imagenes/holiday/holly.png" alt="">' +
+    '<img class="holiday-holly holiday-holly-tr" src="/imagenes/holiday/holly.png" alt="">' +
+    '<img class="holiday-candy holiday-candy-l" src="/imagenes/holiday/candy.png" alt="">' +
+    '<img class="holiday-candy holiday-candy-r" src="/imagenes/holiday/candy.png" alt="">' +
+    '<img class="holiday-wreath" src="/imagenes/holiday/wreath.png" alt="">' +
+    '<img class="holiday-ornament holiday-ornament-a" src="/imagenes/holiday/ornament.svg" alt="">' +
+    '<img class="holiday-ornament holiday-ornament-b" src="/imagenes/holiday/bell.svg" alt="">' +
+    '<img class="holiday-star" src="/imagenes/holiday/star.svg" alt="">';
+  document.body.appendChild(wrap);
+}
+
+function removeHolidayDecor() {
+  const el = document.getElementById('holidayDecor');
+  if (el) el.remove();
+}
+
+// ─── Trineo en lugar del icono de carrito ───
+function ensureHolidaySleighCart() {
+  const btn = document.querySelector('.cart-btn');
+  if (!btn) return;
+  btn.classList.add('holiday-sleigh-btn');
+  if (btn.querySelector('.sleigh-wrap')) return;
+  const ico = btn.querySelector('.cart-ico');
+  if (ico && !_holidaySavedCartIco) {
+    _holidaySavedCartIco = ico.cloneNode(true);
+    ico.classList.add('cart-ico-holiday-hide');
+  } else if (ico) {
+    ico.classList.add('cart-ico-holiday-hide');
+  }
+  const wrap = document.createElement('span');
+  wrap.className = 'sleigh-wrap';
+  wrap.setAttribute('aria-hidden', 'true');
+  wrap.innerHTML =
+    '<img class="sleigh-img" src="' + HOLIDAY_SLEIGH_URL + '" alt="">' +
+    '<span class="sleigh-gifts" id="sleighGifts"></span>' +
+    '<span class="sleigh-fall" id="sleighFall"></span>';
+  const label = btn.querySelector('.cart-btn-label');
+  if (label) btn.insertBefore(wrap, label);
+  else btn.insertBefore(wrap, btn.firstChild);
+}
+
+function restoreHolidaySleighCart() {
+  const btn = document.querySelector('.cart-btn');
+  if (!btn) return;
+  btn.classList.remove('holiday-sleigh-btn', 'sleigh-overflow');
+  const wrap = btn.querySelector('.sleigh-wrap');
+  if (wrap) wrap.remove();
+  const hidden = btn.querySelector('.cart-ico-holiday-hide');
+  if (hidden) hidden.classList.remove('cart-ico-holiday-hide');
+  else if (_holidaySavedCartIco && !btn.querySelector('.cart-ico')) {
+    const label = btn.querySelector('.cart-btn-label');
+    btn.insertBefore(_holidaySavedCartIco.cloneNode(true), label || btn.firstChild);
+  }
+}
+
+function getHolidayCartCount() {
+  if (typeof cart === 'undefined' || !cart) return 0;
+  return Object.values(cart).reduce((s, n) => s + (n || 0), 0);
+}
+
+function updateHolidaySleighGifts() {
+  if (!document.body.classList.contains('holiday-theme')) return;
+  ensureHolidaySleighCart();
+  const giftsEl = document.getElementById('sleighGifts');
+  const fallEl = document.getElementById('sleighFall');
+  const btn = document.querySelector('.cart-btn');
+  if (!giftsEl || !fallEl || !btn) return;
+
+  const count = getHolidayCartCount();
+  const stacked = Math.min(count, 10);
+  const overflow = Math.max(0, count - 10);
+
+  // Slots en el asiento del trineo (encima del PNG, apilados hacia arriba)
+  const slots = [
+    { l: 42, b: 36, r: -10, s: 0.95, z: 2 },
+    { l: 52, b: 37, r: 8, s: 0.92, z: 3 },
+    { l: 34, b: 38, r: 12, s: 0.9, z: 2 },
+    { l: 46, b: 46, r: -6, s: 0.94, z: 4 },
+    { l: 56, b: 45, r: 14, s: 0.88, z: 4 },
+    { l: 36, b: 48, r: -14, s: 0.88, z: 3 },
+    { l: 48, b: 55, r: 4, s: 0.9, z: 5 },
+    { l: 40, b: 56, r: 10, s: 0.86, z: 5 },
+    { l: 54, b: 56, r: -8, s: 0.86, z: 5 },
+    { l: 46, b: 64, r: -2, s: 0.92, z: 6 }
+  ];
+
+  let html = '';
+  for (let i = 0; i < stacked; i++) {
+    const slot = slots[i];
+    const src = HOLIDAY_GIFT_URLS[i % HOLIDAY_GIFT_URLS.length];
+    html += '<img class="sleigh-gift" src="' + src + '" alt="" style="' +
+      'left:' + slot.l + '%;bottom:' + slot.b + '%;' +
+      'transform:translateX(-50%) rotate(' + slot.r + 'deg) scale(' + slot.s + ');' +
+      'z-index:' + slot.z + '">';
+  }
+  giftsEl.innerHTML = html;
+
+  btn.classList.toggle('sleigh-overflow', overflow > 0);
+
+  // Regalos cayendo cuando hay más de 10
+  const fallingN = overflow > 0 ? Math.min(5, 2 + Math.min(overflow, 3)) : 0;
+  if (fallingN === 0) {
+    fallEl.innerHTML = '';
+  } else {
+    let fhtml = '';
+    for (let i = 0; i < fallingN; i++) {
+      const src = HOLIDAY_GIFT_URLS[(i + 1) % HOLIDAY_GIFT_URLS.length];
+      const delay = (i * 0.35).toFixed(2);
+      const left = 28 + (i * 11) + (i % 2) * 4;
+      const rot = -20 + i * 12;
+      fhtml += '<img class="sleigh-gift-fall" src="' + src + '" alt="" style="' +
+        'left:' + left + '%;--fall-delay:' + delay + 's;--fall-rot:' + rot + 'deg">';
+    }
+    fallEl.innerHTML = fhtml;
+  }
+
+  // Pop al añadir
+  if (count > _holidayLastCartCount && stacked > 0) {
+    const last = giftsEl.querySelector('.sleigh-gift:last-child');
+    if (last) {
+      last.classList.add('sleigh-gift-pop');
+      window.setTimeout(() => last.classList.remove('sleigh-gift-pop'), 450);
+    }
+  }
+  // Si acaba de pasar de 10, un “empujón” de caída extra
+  if (_holidayLastCartCount <= 10 && count > 10) {
+    spawnHolidayGiftDropBurst(Math.min(3, count - 10));
+  }
+  _holidayLastCartCount = count;
+}
+
+function spawnHolidayGiftDropBurst(n) {
+  const btn = document.querySelector('.cart-btn');
+  if (!btn) return;
+  const rect = btn.getBoundingClientRect();
+  for (let i = 0; i < n; i++) {
+    const img = document.createElement('img');
+    img.className = 'sleigh-gift-burst';
+    img.src = HOLIDAY_GIFT_URLS[i % HOLIDAY_GIFT_URLS.length];
+    img.alt = '';
+    img.setAttribute('aria-hidden', 'true');
+    const x = rect.left + rect.width * (0.35 + Math.random() * 0.3);
+    const y = rect.top + rect.height * 0.35;
+    img.style.left = x + 'px';
+    img.style.top = y + 'px';
+    img.style.setProperty('--burst-x', ((Math.random() - 0.5) * 80) + 'px');
+    img.style.setProperty('--burst-rot', ((Math.random() - 0.5) * 80) + 'deg');
+    document.body.appendChild(img);
+    window.setTimeout(() => img.remove(), 1100);
+  }
+}
+
+// ─── Nieve ───
 function startHolidaySnow() {
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   let canvas = document.getElementById('holidaySnow');
@@ -119,7 +301,6 @@ function _drawHolidaySnow() {
       ctx.fillStyle = '#FFE08A';
       _drawHolidayStar(ctx, f.x, f.y, f.r);
     } else {
-      // Halo suave para que la nieve se lea sobre fondos claros
       ctx.globalAlpha = Math.min(1, f.alpha * 0.35);
       ctx.fillStyle = 'rgba(180,210,255,.9)';
       ctx.beginPath();
@@ -147,5 +328,4 @@ function _drawHolidayStar(ctx, x, y, r) {
   ctx.fill();
 }
 
-// Si auth ya resolvió antes de cargar este script (raro), sincronizar.
 if (typeof isAdmin !== 'undefined' && isAdmin) setHolidayTheme(true);

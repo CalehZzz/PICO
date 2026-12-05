@@ -716,6 +716,7 @@ function updateCartUI() {
   const badge = document.getElementById('cartBadge');
   badge.textContent = count;
   count > 0 ? badge.classList.remove('hidden') : badge.classList.add('hidden');
+  if (typeof updateHolidaySleighGifts === 'function') updateHolidaySleighGifts();
 
   // Mostrar precio original tachado si hay descuento (créditos solo en checkout)
   const totalEl = document.getElementById('cartTotal');
@@ -739,7 +740,10 @@ function updateCartUI() {
 
   const el = document.getElementById('cartItems');
   if (!Object.keys(cart).length) {
-    el.innerHTML = `<div class="empty-cart"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg></div><p>Tu carrito está vacío</p></div>`;
+    const emptyIcon = (document.body.classList.contains('holiday-theme'))
+      ? `<div class="icon empty-sleigh"><img src="/imagenes/holiday/sleigh.png" alt=""></div>`
+      : `<div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg></div>`;
+    el.innerHTML = `<div class="empty-cart">${emptyIcon}<p>Tu carrito está vacío</p></div>`;
     return;
   }
   el.innerHTML = Object.keys(cart).map(key => {

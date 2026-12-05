@@ -2105,3 +2105,108 @@ body.holiday-theme:not(.discount-mode) nav::after{
 @media (prefers-reduced-motion: reduce){
   body.holiday-theme:not(.discount-mode) nav::after{animation:none}
 }
+
+/* ─── Decoraciones holiday (iconos del usuario + extras) ─── */
+.holiday-decor{position:fixed;inset:0;pointer-events:none;z-index:140;overflow:hidden}
+.holiday-lights{
+  position:absolute;top:2px;left:50%;transform:translateX(-50%);
+  width:min(640px,88vw);height:auto;max-height:56px;object-fit:contain;
+  opacity:.95;pointer-events:none;
+  filter:drop-shadow(0 2px 4px rgba(0,0,0,.08));
+}
+.holiday-holly{position:absolute;width:54px;height:auto;opacity:.9}
+.holiday-holly-tl{top:72px;left:10px;transform:rotate(-18deg)}
+.holiday-holly-tr{top:72px;right:10px;transform:scaleX(-1) rotate(-18deg)}
+.holiday-candy{position:absolute;width:28px;height:auto;opacity:.88}
+.holiday-candy-l{left:18px;bottom:110px;transform:rotate(-18deg)}
+.holiday-candy-r{right:18px;bottom:140px;transform:scaleX(-1) rotate(14deg)}
+.holiday-wreath{
+  position:absolute;right:max(12px,3vw);bottom:72px;width:72px;height:auto;opacity:.9;
+  filter:drop-shadow(0 4px 10px rgba(30,50,24,.2));
+}
+.holiday-ornament{position:absolute;width:28px;height:auto;opacity:.85}
+.holiday-ornament-a{left:max(16px,4vw);top:42%;transform:rotate(-8deg)}
+.holiday-ornament-b{right:max(20px,5vw);top:34%;transform:rotate(10deg)}
+.holiday-star{position:absolute;left:12%;top:18%;width:22px;height:auto;opacity:.75;animation:holidayStarTwinkle 2.4s ease-in-out infinite alternate}
+@keyframes holidayStarTwinkle{from{opacity:.45;transform:scale(.9) rotate(-8deg)}to{opacity:.95;transform:scale(1.08) rotate(8deg)}}
+@media (max-width:720px){
+  .holiday-lights{width:110vw;top:-6px;opacity:.8}
+  .holiday-wreath{width:56px;bottom:64px}
+  .holiday-candy,.holiday-ornament{display:none}
+  .holiday-holly{width:40px;top:64px}
+}
+
+/* ─── Trineo = carrito (solo holiday) ─── */
+body.holiday-theme .cart-ico-holiday-hide{display:none!important}
+body.holiday-theme .holiday-sleigh-btn{
+  overflow:visible;
+  padding:5px 14px 5px 8px;
+  align-items:center;
+  gap:8px;
+}
+body.holiday-theme .sleigh-wrap{
+  position:relative;width:58px;height:40px;flex-shrink:0;
+  display:inline-block;margin-right:2px;
+}
+body.holiday-theme .sleigh-img{
+  position:absolute;inset:0;width:100%;height:100%;
+  object-fit:contain;z-index:1;pointer-events:none;
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.18));
+}
+body.holiday-theme .sleigh-gifts{
+  position:absolute;inset:0;z-index:2;pointer-events:none;
+}
+body.holiday-theme .sleigh-gift{
+  position:absolute;width:17px;height:17px;object-fit:contain;
+  transform-origin:center bottom;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.22));
+}
+body.holiday-theme .sleigh-gift-pop{animation:sleighGiftPop .42s cubic-bezier(.22,1,.36,1)}
+@keyframes sleighGiftPop{
+  0%{transform:translateX(-50%) translateY(8px) scale(.2);opacity:0}
+  60%{transform:translateX(-50%) translateY(-2px) scale(1.15);opacity:1}
+  100%{opacity:1}
+}
+body.holiday-theme .sleigh-fall{
+  position:absolute;left:0;right:0;top:0;bottom:-48px;
+  pointer-events:none;z-index:4;overflow:visible;
+}
+body.holiday-theme .sleigh-gift-fall{
+  position:absolute;top:4px;width:18px;height:18px;object-fit:contain;
+  animation:sleighGiftFall 1.25s var(--fall-delay,0s) linear infinite;
+  opacity:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.28));
+}
+@keyframes sleighGiftFall{
+  0%{transform:translateY(0) rotate(var(--fall-rot,0deg)) scale(.9);opacity:0}
+  10%{opacity:1}
+  100%{transform:translateY(58px) rotate(calc(var(--fall-rot,0deg) + 45deg)) scale(.75);opacity:0}
+}
+body.holiday-theme .sleigh-gift-burst{
+  position:fixed;width:18px;height:18px;object-fit:contain;z-index:1200;pointer-events:none;
+  animation:sleighGiftBurst 1s cubic-bezier(.2,.7,.2,1) forwards;
+}
+@keyframes sleighGiftBurst{
+  0%{transform:translate(0,0) rotate(0) scale(.6);opacity:1}
+  100%{transform:translate(var(--burst-x,20px),70px) rotate(var(--burst-rot,30deg)) scale(.85);opacity:0}
+}
+body.holiday-theme .holiday-sleigh-btn.sleigh-overflow{
+  animation:sleighShake .55s ease-in-out;
+}
+@keyframes sleighShake{
+  0%,100%{transform:translateY(-1px) rotate(0)}
+  25%{transform:translateY(-1px) rotate(-2deg)}
+  75%{transform:translateY(-1px) rotate(2deg)}
+}
+body.holiday-theme .empty-sleigh img{
+  width:72px;height:auto;display:block;margin:0 auto 6px;
+  filter:drop-shadow(0 4px 8px rgba(30,50,24,.18));
+}
+@media (max-width:600px){
+  body.holiday-theme .sleigh-wrap{width:50px;height:34px}
+  body.holiday-theme .sleigh-gift{width:13px;height:13px}
+  body.holiday-theme .holiday-sleigh-btn{padding:5px 11px 5px 7px}
+}
+@media (prefers-reduced-motion: reduce){
+  .holiday-star,.sleigh-gift-fall,.sleigh-gift-pop,.sleigh-gift-burst,
+  body.holiday-theme .holiday-sleigh-btn.sleigh-overflow{animation:none!important}
+}
