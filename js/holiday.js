@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════
-// PICO · Tema navideño (preview solo admins)
+// PICO · Tema navideño (activo para todos)
 // Nieve, logo, trineo-carrito con regalos y decoraciones.
 // ════════════════════════════════════════════════════════════════
 
@@ -355,4 +355,5 @@ function _drawHolidayStar(ctx, x, y, r) {
   ctx.fill();
 }
 
-if (typeof isAdmin !== 'undefined' && isAdmin) setHolidayTheme(true);
+// Activar al cargar (visitantes y usuarios logueados).
+setHolidayTheme(true);
