@@ -1877,14 +1877,14 @@ body.holiday-theme:not(.discount-mode){
   --sh2:0 6px 18px rgba(30,50,24,.08),0 2px 8px rgba(30,50,24,.05);
   --sh3:0 18px 44px rgba(30,50,24,.12),0 8px 18px rgba(30,50,24,.07);
   color:var(--g700);
-  background:#f3f6f1;
+  background:#dfe8f2;
 }
 body.holiday-theme:not(.discount-mode)::before{
   background:
-    radial-gradient(60% 50% at 10% -5%,rgba(178,34,34,.12) 0%,transparent 58%),
-    radial-gradient(55% 45% at 92% 0%,rgba(46,90,39,.14) 0%,transparent 55%),
-    radial-gradient(40% 35% at 50% 100%,rgba(212,160,23,.1) 0%,transparent 55%),
-    #f3f6f1;
+    radial-gradient(60% 50% at 10% -5%,rgba(178,34,34,.14) 0%,transparent 58%),
+    radial-gradient(55% 45% at 92% 0%,rgba(46,90,39,.16) 0%,transparent 55%),
+    radial-gradient(40% 35% at 50% 100%,rgba(212,160,23,.12) 0%,transparent 55%),
+    linear-gradient(180deg,#d5e2f0 0%,#e8eef5 45%,#dfe8e2 100%);
 }
 body.holiday-theme:not(.discount-mode) ::selection{background:rgba(178,34,34,.2);color:var(--g900)}
 
@@ -1972,10 +1972,15 @@ body.holiday-theme:not(.discount-mode) .btn-pri::before,
 body.holiday-theme:not(.discount-mode) .btn-checkout::before,
 body.holiday-theme:not(.discount-mode) .btn-auth::before,
 body.holiday-theme:not(.discount-mode) .btn-track::before{
-  content:'';position:absolute;left:10%;right:10%;top:-1px;height:7px;
-  background:linear-gradient(180deg,#fff 0%,#f2f7ff 70%,transparent 100%);
-  border-radius:0 0 40% 40%;
-  opacity:.9;pointer-events:none;
+  content:'';position:absolute;left:6%;right:6%;top:0;height:11px;
+  background:
+    radial-gradient(9px 7px at 18% 0,#fff 98%,transparent),
+    radial-gradient(11px 8px at 42% 0,#fff 98%,transparent),
+    radial-gradient(10px 7px at 68% 0,#fff 98%,transparent),
+    radial-gradient(9px 7px at 88% 0,#fff 98%,transparent),
+    linear-gradient(180deg,#fff 0%,#f2f7ff 55%,transparent 100%);
+  border-radius:0 0 45% 45%;
+  opacity:.95;pointer-events:none;z-index:1;
 }
 body.holiday-theme:not(.discount-mode) .btn-sec:hover{
   border-color:rgba(46,90,39,.35);background:var(--g50);
@@ -2014,14 +2019,16 @@ body.holiday-theme:not(.discount-mode) .modal{
     #fff;
 }
 body.holiday-theme:not(.discount-mode) .modal::before{
-  content:'';position:absolute;left:8%;right:8%;top:0;height:10px;z-index:2;
+  content:'';position:absolute;left:4%;right:4%;top:0;height:16px;z-index:2;
   background:
-    radial-gradient(10px 8px at 12% 0,#fff 98%,transparent),
-    radial-gradient(14px 10px at 28% 0,#fff 98%,transparent),
-    radial-gradient(11px 9px at 48% 0,#fff 98%,transparent),
-    radial-gradient(13px 10px at 68% 0,#fff 98%,transparent),
-    radial-gradient(10px 8px at 86% 0,#fff 98%,transparent),
-    linear-gradient(180deg,#fff 0%,#f5f8ff 55%,transparent 100%);
+    radial-gradient(14px 12px at 10% 0,#fff 98%,transparent),
+    radial-gradient(18px 14px at 26% 0,#fff 98%,transparent),
+    radial-gradient(15px 13px at 46% 0,#fff 98%,transparent),
+    radial-gradient(17px 14px at 66% 0,#fff 98%,transparent),
+    radial-gradient(14px 12px at 84% 0,#fff 98%,transparent),
+    radial-gradient(12px 10px at 94% 0,#fff 98%,transparent),
+    linear-gradient(180deg,#fff 0%,#eef4ff 50%,transparent 100%);
+  box-shadow:0 2px 0 rgba(178,34,34,.08);
   pointer-events:none;
 }
 body.holiday-theme:not(.discount-mode) .modal::after{

@@ -77,23 +77,23 @@ function stopHolidaySnow() {
 }
 
 function _seedHolidayFlakes() {
-  const count = Math.min(90, Math.max(42, Math.floor(window.innerWidth / 18)));
+  const count = Math.min(110, Math.max(55, Math.floor(window.innerWidth / 14)));
   _holidayFlakes = Array.from({ length: count }, () => _newHolidayFlake(true));
 }
 
 function _newHolidayFlake(anywhere) {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const kind = Math.random() < 0.12 ? 'star' : 'dot';
+  const kind = Math.random() < 0.14 ? 'star' : 'dot';
   return {
     x: Math.random() * w,
     y: anywhere ? Math.random() * h : -8 - Math.random() * 40,
-    r: kind === 'star' ? 1.6 + Math.random() * 1.8 : 1.1 + Math.random() * 2.6,
-    vy: 0.35 + Math.random() * 1.15,
-    vx: -0.35 + Math.random() * 0.7,
+    r: kind === 'star' ? 2.2 + Math.random() * 2.4 : 1.8 + Math.random() * 3.4,
+    vy: 0.45 + Math.random() * 1.35,
+    vx: -0.4 + Math.random() * 0.8,
     phase: Math.random() * Math.PI * 2,
-    wobble: 0.2 + Math.random() * 0.55,
-    alpha: kind === 'star' ? 0.55 + Math.random() * 0.35 : 0.35 + Math.random() * 0.5,
+    wobble: 0.25 + Math.random() * 0.65,
+    alpha: kind === 'star' ? 0.7 + Math.random() * 0.3 : 0.55 + Math.random() * 0.4,
     kind
   };
 }
@@ -114,11 +114,18 @@ function _drawHolidaySnow() {
       _holidayFlakes[i] = _newHolidayFlake(false);
       continue;
     }
-    ctx.globalAlpha = f.alpha;
     if (f.kind === 'star') {
+      ctx.globalAlpha = f.alpha;
       ctx.fillStyle = '#FFE08A';
       _drawHolidayStar(ctx, f.x, f.y, f.r);
     } else {
+      // Halo suave para que la nieve se lea sobre fondos claros
+      ctx.globalAlpha = Math.min(1, f.alpha * 0.35);
+      ctx.fillStyle = 'rgba(180,210,255,.9)';
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r * 1.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = f.alpha;
       ctx.fillStyle = '#FFFFFF';
       ctx.beginPath();
       ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
