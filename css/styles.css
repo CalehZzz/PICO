@@ -1862,8 +1862,9 @@ body.discount-mode .quote-add{
    No pisa discount-mode (usa :not(.discount-mode)).
    ═══════════════════════════════════════════════════════════════ */
 .holiday-snow{
+  /* Debajo de nav/carrito/modales para no tapar CTAs como Confirmar Pedido */
   position:fixed;inset:0;width:100vw;height:100vh;
-  pointer-events:none;z-index:10000;
+  pointer-events:none;z-index:150;
 }
 body.holiday-theme:not(.discount-mode){
   --b50:#f7faf5;--b100:#e8f0e4;--b200:#cfe0c8;--b300:#a8c49a;
@@ -1975,12 +1976,7 @@ body.holiday-theme:not(.discount-mode) .add-btn:hover{
 
 /* Carrito */
 body.holiday-theme:not(.discount-mode) .cpanel{border-left:1px solid rgba(178,34,34,.18)}
-body.holiday-theme:not(.discount-mode) .cpanel-hd{border-bottom-color:rgba(46,90,39,.16);position:relative}
-body.holiday-theme:not(.discount-mode) .cpanel-hd::after{
-  content:'';position:absolute;left:14px;right:14px;top:0;height:6px;
-  background:linear-gradient(180deg,#fff,#eef4ff 60%,transparent);
-  border-radius:0 0 50% 50%;pointer-events:none;opacity:.95;
-}
+body.holiday-theme:not(.discount-mode) .cpanel-hd{border-bottom-color:rgba(46,90,39,.16)}
 body.holiday-theme:not(.discount-mode) .citem{background:var(--g50);border-color:rgba(46,90,39,.12)}
 body.holiday-theme:not(.discount-mode) .citem:hover{border-color:rgba(178,34,34,.3)}
 body.holiday-theme:not(.discount-mode) .ship-fill{
