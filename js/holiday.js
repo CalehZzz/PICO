@@ -52,29 +52,83 @@ function _syncHolidayBrandLogoFallback() {
   img.alt = holiday ? 'PICO Navidad' : 'PICO';
 }
 
-// ─── Decoraciones fijas (luces, corona, holly, bastón) ───
+// ─── Decoraciones creativas integradas (no “pegar iconos” sueltos) ───
 function ensureHolidayDecor() {
-  if (document.getElementById('holidayDecor')) return;
-  const wrap = document.createElement('div');
-  wrap.id = 'holidayDecor';
-  wrap.className = 'holiday-decor';
-  wrap.setAttribute('aria-hidden', 'true');
-  wrap.innerHTML =
-    '<img class="holiday-lights" src="/imagenes/holiday/lights.png" alt="">' +
-    '<img class="holiday-holly holiday-holly-tl" src="/imagenes/holiday/holly.png" alt="">' +
-    '<img class="holiday-holly holiday-holly-tr" src="/imagenes/holiday/holly.png" alt="">' +
-    '<img class="holiday-candy holiday-candy-l" src="/imagenes/holiday/candy.png" alt="">' +
-    '<img class="holiday-candy holiday-candy-r" src="/imagenes/holiday/candy.png" alt="">' +
-    '<img class="holiday-wreath" src="/imagenes/holiday/wreath.png" alt="">' +
-    '<img class="holiday-ornament holiday-ornament-a" src="/imagenes/holiday/ornament.svg" alt="">' +
-    '<img class="holiday-ornament holiday-ornament-b" src="/imagenes/holiday/bell.svg" alt="">' +
-    '<img class="holiday-star" src="/imagenes/holiday/star.svg" alt="">';
-  document.body.appendChild(wrap);
+  const nav = document.getElementById('mainNav');
+  if (nav && !nav.querySelector('.holiday-garland')) {
+    const garland = document.createElement('div');
+    garland.className = 'holiday-garland';
+    garland.setAttribute('aria-hidden', 'true');
+    garland.innerHTML = '<img src="/imagenes/holiday/lights.png" alt="">';
+    nav.appendChild(garland);
+
+    const left = document.createElement('div');
+    left.className = 'holiday-nav-ornament is-left';
+    left.setAttribute('aria-hidden', 'true');
+    left.innerHTML = '<img src="/imagenes/holiday/ornament.svg" alt="">';
+    nav.appendChild(left);
+
+    const right = document.createElement('div');
+    right.className = 'holiday-nav-ornament is-right';
+    right.setAttribute('aria-hidden', 'true');
+    right.innerHTML = '<img src="/imagenes/holiday/bell.svg" alt="">';
+    nav.appendChild(right);
+  }
+
+  if (!document.querySelector('.holiday-season-bar')) {
+    const bar = document.createElement('div');
+    bar.className = 'holiday-season-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    bar.innerHTML =
+      '<img src="/imagenes/holiday/star.svg" alt="">' +
+      '<span>Temporada navideña · regalos con envío a todo El Salvador</span>' +
+      '<span class="dot"></span>' +
+      '<img src="/imagenes/holiday/holly.png" alt="">';
+    const navEl = document.getElementById('mainNav');
+    if (navEl && navEl.parentNode) navEl.insertAdjacentElement('afterend', bar);
+    else document.body.insertAdjacentElement('afterbegin', bar);
+  }
+
+  const hero = document.querySelector('.cat-hero');
+  if (hero && !hero.classList.contains('holiday-hero')) {
+    hero.classList.add('holiday-hero');
+    const extras = document.createElement('div');
+    extras.className = 'holiday-hero-extras';
+    extras.setAttribute('aria-hidden', 'true');
+    extras.innerHTML =
+      '<div class="holiday-hero-bow"><img src="/imagenes/holiday/gift.png" alt=""></div>' +
+      '<img class="holiday-hero-corner is-tl" src="/imagenes/holiday/holly.png" alt="">' +
+      '<img class="holiday-hero-corner is-br" src="/imagenes/holiday/candy.png" alt="">';
+    hero.appendChild(extras);
+  }
+
+  const title = document.querySelector('.cat-title');
+  if (title && !title.querySelector('.holiday-title-holly')) {
+    const img = document.createElement('img');
+    img.className = 'holiday-title-holly';
+    img.src = '/imagenes/holiday/holly.png';
+    img.alt = '';
+    img.setAttribute('aria-hidden', 'true');
+    title.appendChild(img);
+  }
+
+  const footBrand = document.querySelector('.foot-brand');
+  if (footBrand && !footBrand.querySelector('.holiday-foot-wreath')) {
+    const wreath = document.createElement('img');
+    wreath.className = 'holiday-foot-wreath';
+    wreath.src = '/imagenes/holiday/wreath.png';
+    wreath.alt = '';
+    wreath.setAttribute('aria-hidden', 'true');
+    footBrand.insertBefore(wreath, footBrand.firstChild);
+  }
 }
 
 function removeHolidayDecor() {
-  const el = document.getElementById('holidayDecor');
-  if (el) el.remove();
+  document.querySelectorAll(
+    '.holiday-garland, .holiday-nav-ornament, .holiday-season-bar, .holiday-hero-extras, .holiday-title-holly, .holiday-foot-wreath'
+  ).forEach(el => el.remove());
+  const hero = document.querySelector('.cat-hero.holiday-hero');
+  if (hero) hero.classList.remove('holiday-hero');
 }
 
 // ─── Trineo en lugar del icono de carrito ───
