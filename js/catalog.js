@@ -1195,19 +1195,35 @@ function _igniteDescuentosBtn(btn) {
 
 // Precarga el logo pastel para el swap al entrar a Descuentos.
 try { (new Image()).src = '/logo-discount.png'; } catch (_) {}
+try { (new Image()).src = '/logo-christmas.png'; } catch (_) {}
 
 function _syncDiscountBrandLogo() {
   const img = document.querySelector('#mainNav .brand-icon');
   if (!img) return;
-  const next = discountMode ? '/logo-discount.png' : '/logo.png';
-  if (img.getAttribute('src') === next) return;
+  const holiday = document.body.classList.contains('holiday-theme');
+  let next = '/logo.png';
+  let alt = 'PICO';
+  if (discountMode) {
+    next = '/logo-discount.png';
+    alt = 'PICO Ofertas';
+  } else if (holiday) {
+    next = (typeof HOLIDAY_LOGO_URL !== 'undefined' ? HOLIDAY_LOGO_URL : '/logo-christmas.png');
+    alt = 'PICO Navidad';
+  }
+  // Cancelar morph pendiente SIEMPRE (evita que un swap viejo pise el logo
+  // tras un toggle rápido holiday on→off o al resolver auth).
   if (_discountLogoTimer) { clearTimeout(_discountLogoTimer); _discountLogoTimer = null; }
+  if (img.getAttribute('src') === next) {
+    img.classList.remove('is-swapping');
+    img.alt = alt;
+    return;
+  }
 
   // Morph: sale → cambia src → entra (arranca al instante al cambiar el modo).
   img.classList.add('is-swapping');
   _discountLogoTimer = window.setTimeout(() => {
     img.src = next;
-    img.alt = discountMode ? 'PICO Ofertas' : 'PICO';
+    img.alt = alt;
     // Forzar un frame con el nuevo src aún “out”, luego entrar.
     requestAnimationFrame(() => {
       img.classList.remove('is-swapping');
