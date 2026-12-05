@@ -1900,26 +1900,39 @@ body.holiday-theme .brand-icon{
   filter:drop-shadow(0 2px 4px rgba(46,90,39,.18));
 }
 body.holiday-theme .brand:hover .brand-icon{transform:scale(1.06) rotate(-2deg)}
-body.holiday-theme:not(.discount-mode) .nbtn{background:rgba(178,34,34,.1);color:var(--b600)}
-body.holiday-theme:not(.discount-mode) .nbtn-ghost{background:transparent;color:var(--g600)}
-body.holiday-theme:not(.discount-mode) .nbtn-ghost:hover{background:rgba(46,90,39,.1);color:var(--g900)}
+body.holiday-theme:not(.discount-mode) .nbtn{
+  background:#fffaf3;color:#8b1a1a;border:1.5px solid rgba(178,34,34,.35);
+}
+body.holiday-theme:not(.discount-mode) .nbtn-ghost{
+  background:transparent;color:var(--g600);border-color:transparent;
+}
+body.holiday-theme:not(.discount-mode) .nbtn-ghost:hover{
+  background:#fff5ea;color:#8b1a1a;border-color:rgba(178,34,34,.28);
+}
 body.holiday-theme:not(.discount-mode) .nbtn-outline{
-  background:linear-gradient(135deg,#c03028,#2e5a27);color:#fff;
-  box-shadow:var(--glow-sm);
+  background:linear-gradient(180deg,#fffdf8 0%,#fff3e4 100%);
+  color:#8b1a1a;border:2px solid #b22222;
+  box-shadow:0 2px 0 #8b1a1a,0 6px 14px rgba(178,34,34,.12);
+  padding-right:26px;
 }
 body.holiday-theme:not(.discount-mode) .nbtn-outline:hover{
-  background:linear-gradient(135deg,#b22222,#3a6e32);box-shadow:var(--glow);
+  background:linear-gradient(180deg,#fff8ef 0%,#ffe8d2 100%);
+  color:#6e1212;border-color:#8b1a1a;
+  box-shadow:0 3px 0 #6e1212,0 10px 20px rgba(178,34,34,.18);
 }
 body.holiday-theme:not(.discount-mode) .cart-btn{
-  background:linear-gradient(135deg,#c03028 0%,#b22222 55%,#2e5a27 100%);
-  box-shadow:0 4px 12px rgba(178,34,34,.35),0 2px 6px rgba(46,90,39,.2);
+  background:linear-gradient(180deg,#fffdf8 0%,#fff1e0 100%);
+  color:#8b1a1a;border:2px solid #b22222;
+  box-shadow:0 2px 0 #8b1a1a,0 6px 16px rgba(178,34,34,.14);
 }
 body.holiday-theme:not(.discount-mode) .cart-btn:hover{
-  box-shadow:0 8px 20px rgba(178,34,34,.45),0 4px 12px rgba(46,90,39,.28);
+  background:linear-gradient(180deg,#fff8ef 0%,#ffe6cc 100%);
+  border-color:#8b1a1a;
+  box-shadow:0 3px 0 #6e1212,0 10px 22px rgba(178,34,34,.2);
 }
 body.holiday-theme:not(.discount-mode) .cbadge{
-  background:linear-gradient(135deg,#d4a017,#c03028);
-  border-color:#fff;box-shadow:0 2px 6px rgba(178,34,34,.45);
+  background:#b22222;color:#fffaf3;
+  border-color:#fffaf3;box-shadow:0 2px 6px rgba(178,34,34,.4);
 }
 body.holiday-theme:not(.discount-mode) .user-avatar{
   background:linear-gradient(135deg,#c03028,#2e5a27);
@@ -1948,30 +1961,110 @@ body.holiday-theme:not(.discount-mode) .search-wrap:focus-within{
   box-shadow:0 0 0 4px rgba(178,34,34,.12),var(--sh1);
 }
 body.holiday-theme:not(.discount-mode) .filter-btn.is-filtered{
-  background:linear-gradient(135deg,#c03028,#2e5a27);
-  box-shadow:var(--glow-sm);
+  background:linear-gradient(180deg,#fffdf8,#fff1e0);color:#8b1a1a;
+  border:2px solid #b22222;box-shadow:0 2px 0 #8b1a1a;
 }
-body.holiday-theme:not(.discount-mode) .filter-item:hover{background:rgba(178,34,34,.08);color:var(--b600)}
-body.holiday-theme:not(.discount-mode) .filter-item.active{background:rgba(46,90,39,.12);color:#2e5a27}
+body.holiday-theme:not(.discount-mode) .filter-item:hover{background:#fff5ea;color:#8b1a1a}
+body.holiday-theme:not(.discount-mode) .filter-item.active{background:#fff1e0;color:#8b1a1a}
 
-/* Botones primarios / add / checkout — paleta festiva (sin “nieve” encima) */
+/* Botones — crema + borde rojo + acentos navideños limpios */
 body.holiday-theme:not(.discount-mode) .btn-pri,
 body.holiday-theme:not(.discount-mode) .btn-checkout,
 body.holiday-theme:not(.discount-mode) .btn-auth,
 body.holiday-theme:not(.discount-mode) .btn-track,
-body.holiday-theme:not(.discount-mode) .add-btn{
-  background:linear-gradient(135deg,#c03028 0%,#b22222 55%,#2e5a27 100%);
-  box-shadow:var(--glow);
+body.holiday-theme:not(.discount-mode) .nbtn-outline{
+  position:relative;
+  overflow:hidden;
+  isolation:isolate;
+}
+/* Carrito: nieve ok, pero overflow visible para regalos cayendo */
+body.holiday-theme:not(.discount-mode) .cart-btn{
+  position:relative;isolation:isolate;
+}
+body.holiday-theme:not(.discount-mode) .btn-pri,
+body.holiday-theme:not(.discount-mode) .btn-checkout,
+body.holiday-theme:not(.discount-mode) .btn-auth,
+body.holiday-theme:not(.discount-mode) .btn-track{
+  background:linear-gradient(180deg,#fffdf8 0%,#fff3e4 55%,#ffe9d2 100%);
+  color:#8b1a1a;border:2px solid #b22222;
+  box-shadow:0 2px 0 #8b1a1a,0 8px 18px rgba(178,34,34,.14);
+  text-shadow:none;
+  padding-left:28px; /* espacio para holly */
+}
+/* Nieve suave (copete fino con un poco de contraste, sin blobs feos) */
+body.holiday-theme:not(.discount-mode) .btn-pri::before,
+body.holiday-theme:not(.discount-mode) .btn-checkout::before,
+body.holiday-theme:not(.discount-mode) .btn-auth::before,
+body.holiday-theme:not(.discount-mode) .btn-track::before,
+body.holiday-theme:not(.discount-mode) .nbtn-outline::before,
+body.holiday-theme:not(.discount-mode) .cart-btn::before,
+body.holiday-theme:not(.discount-mode) .quote-fab::before{
+  content:'';position:absolute;left:5%;right:5%;top:0;height:10px;z-index:1;
+  background:
+    radial-gradient(8px 7px at 16% 0,#fff 68%,transparent 70%),
+    radial-gradient(10px 8px at 38% 0,#f4f9ff 68%,transparent 70%),
+    radial-gradient(9px 7px at 62% 0,#fff 68%,transparent 70%),
+    radial-gradient(7px 6px at 84% 0,#f4f9ff 68%,transparent 70%),
+    linear-gradient(180deg,rgba(255,255,255,.98) 0%,rgba(240,248,255,.7) 45%,transparent 100%);
+  box-shadow:0 1px 0 rgba(178,34,34,.06);
+  opacity:.95;pointer-events:none;
+}
+/* Holly chiquito en CTAs principales */
+body.holiday-theme:not(.discount-mode) .btn-pri::after,
+body.holiday-theme:not(.discount-mode) .btn-checkout::after,
+body.holiday-theme:not(.discount-mode) .btn-auth::after{
+  content:'';position:absolute;left:8px;bottom:6px;width:16px;height:16px;z-index:1;
+  background:url('/imagenes/holiday/holly.png') center/contain no-repeat;
+  opacity:.92;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.12));
+}
+/* Bastón sutil en “Iniciar Sesión” */
+body.holiday-theme:not(.discount-mode) .nbtn-outline::after{
+  content:'';position:absolute;right:8px;bottom:5px;width:11px;height:18px;z-index:1;
+  background:url('/imagenes/holiday/candy.png') center/contain no-repeat;
+  opacity:.9;pointer-events:none;transform:rotate(12deg);
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.1));
 }
 body.holiday-theme:not(.discount-mode) .btn-pri:hover,
-body.holiday-theme:not(.discount-mode) .btn-checkout:hover{
-  box-shadow:0 14px 32px rgba(178,34,34,.42);
+body.holiday-theme:not(.discount-mode) .btn-checkout:hover,
+body.holiday-theme:not(.discount-mode) .btn-auth:hover,
+body.holiday-theme:not(.discount-mode) .btn-track:hover{
+  background:linear-gradient(180deg,#fffaf3 0%,#ffe8d0 100%);
+  color:#6e1212;border-color:#8b1a1a;
+  box-shadow:0 3px 0 #6e1212,0 12px 26px rgba(178,34,34,.2);
+}
+body.holiday-theme:not(.discount-mode) .add-btn{
+  background:linear-gradient(180deg,#fffdf8,#fff1e0);
+  color:#b22222;border:2px solid #b22222;
+  box-shadow:0 2px 0 #8b1a1a,0 4px 12px rgba(178,34,34,.16);
+  position:relative;overflow:hidden;
+}
+/* Mini berries en el botón + */
+body.holiday-theme:not(.discount-mode) .add-btn::after{
+  content:'';position:absolute;top:3px;right:4px;width:5px;height:5px;border-radius:50%;
+  background:#b22222;box-shadow:-6px 2px 0 #2e5a27, -2px 6px 0 #b22222;
+  opacity:.85;pointer-events:none;
+}
+body.holiday-theme:not(.discount-mode) .btn-sec{
+  background:#fffaf3;color:#8b1a1a;border:1.5px solid rgba(178,34,34,.4);
 }
 body.holiday-theme:not(.discount-mode) .btn-sec:hover{
-  border-color:rgba(46,90,39,.35);background:var(--g50);
+  border-color:#b22222;background:#fff3e4;
 }
 body.holiday-theme:not(.discount-mode) .add-btn:hover{
-  box-shadow:0 8px 20px rgba(178,34,34,.4);
+  background:linear-gradient(180deg,#fff8ef,#ffe4c8);
+  box-shadow:0 3px 0 #6e1212,0 8px 18px rgba(178,34,34,.22);
+}
+/* Cotizar: crema + nieve + estrella (mantener fixed del FAB) */
+body.holiday-theme:not(.discount-mode) .quote-fab{
+  overflow:hidden;
+  background:linear-gradient(180deg,#fffdf8,#fff1e0);color:#8b1a1a;
+  border:2px solid #b22222;
+  box-shadow:0 2px 0 #8b1a1a,0 10px 22px rgba(178,34,34,.16);
+}
+body.holiday-theme:not(.discount-mode) .quote-fab::after{
+  content:'';position:absolute;right:7px;bottom:6px;width:12px;height:12px;z-index:1;
+  background:url('/imagenes/holiday/star.svg') center/contain no-repeat;
+  opacity:.85;pointer-events:none;
 }
 
 /* Carrito */
@@ -1984,7 +2077,8 @@ body.holiday-theme:not(.discount-mode) .ship-fill{
   box-shadow:0 1px 6px rgba(178,34,34,.35);
 }
 body.holiday-theme:not(.discount-mode) .ship-rec-add{
-  background:linear-gradient(135deg,#c03028,#2e5a27);
+  background:linear-gradient(180deg,#fffdf8,#fff1e0);
+  color:#b22222;border:2px solid #b22222;
 }
 
 /* Modales — acento festivo sin romper overflow-y:auto (checkout necesita scroll) */
@@ -2029,8 +2123,8 @@ body.holiday-theme:not(.discount-mode) .scode-box{
   border-color:rgba(178,34,34,.28);
 }
 body.holiday-theme:not(.discount-mode) .sicon{
-  background:linear-gradient(135deg,#c03028,#2e5a27);
-  box-shadow:0 8px 20px rgba(178,34,34,.3);
+  background:linear-gradient(180deg,#fffdf8,#fff1e0);color:#b22222;
+  border:2px solid #b22222;box-shadow:0 2px 0 #8b1a1a,0 8px 18px rgba(178,34,34,.16);
 }
 body.holiday-theme:not(.discount-mode) .pd-chip.is-selected{
   border-color:var(--b500);background:rgba(178,34,34,.1);color:var(--b600);
@@ -2076,15 +2170,11 @@ body.holiday-theme:not(.discount-mode) .toast{
   box-shadow:0 12px 28px rgba(30,50,24,.3);
 }
 
-/* Quote fab */
-body.holiday-theme:not(.discount-mode) .quote-fab{
-  background:linear-gradient(135deg,#c03028,#2e5a27);
-  box-shadow:0 12px 30px rgba(178,34,34,.28);
-}
 body.holiday-theme:not(.discount-mode) .quote-bubble-user,
 body.holiday-theme:not(.discount-mode) .quote-send,
 body.holiday-theme:not(.discount-mode) .quote-add{
-  background:linear-gradient(135deg,#c03028,#2e5a27);
+  background:linear-gradient(180deg,#fffdf8,#fff1e0);color:#8b1a1a;
+  border:1.5px solid #b22222;
 }
 
 /* Luces navideñas sutiles en el borde del nav (solo admin holiday) */
@@ -2104,4 +2194,109 @@ body.holiday-theme:not(.discount-mode) nav::after{
 }
 @media (prefers-reduced-motion: reduce){
   body.holiday-theme:not(.discount-mode) nav::after{animation:none}
+}
+
+/* ─── Decoraciones holiday (iconos del usuario + extras) ─── */
+.holiday-decor{position:fixed;inset:0;pointer-events:none;z-index:140;overflow:hidden}
+.holiday-lights{
+  position:absolute;top:2px;left:50%;transform:translateX(-50%);
+  width:min(640px,88vw);height:auto;max-height:56px;object-fit:contain;
+  opacity:.95;pointer-events:none;
+  filter:drop-shadow(0 2px 4px rgba(0,0,0,.08));
+}
+.holiday-holly{position:absolute;width:54px;height:auto;opacity:.9}
+.holiday-holly-tl{top:72px;left:10px;transform:rotate(-18deg)}
+.holiday-holly-tr{top:72px;right:10px;transform:scaleX(-1) rotate(-18deg)}
+.holiday-candy{position:absolute;width:28px;height:auto;opacity:.88}
+.holiday-candy-l{left:18px;bottom:110px;transform:rotate(-18deg)}
+.holiday-candy-r{right:18px;bottom:140px;transform:scaleX(-1) rotate(14deg)}
+.holiday-wreath{
+  position:absolute;right:max(12px,3vw);bottom:72px;width:72px;height:auto;opacity:.9;
+  filter:drop-shadow(0 4px 10px rgba(30,50,24,.2));
+}
+.holiday-ornament{position:absolute;width:28px;height:auto;opacity:.85}
+.holiday-ornament-a{left:max(16px,4vw);top:42%;transform:rotate(-8deg)}
+.holiday-ornament-b{right:max(20px,5vw);top:34%;transform:rotate(10deg)}
+.holiday-star{position:absolute;left:12%;top:18%;width:22px;height:auto;opacity:.75;animation:holidayStarTwinkle 2.4s ease-in-out infinite alternate}
+@keyframes holidayStarTwinkle{from{opacity:.45;transform:scale(.9) rotate(-8deg)}to{opacity:.95;transform:scale(1.08) rotate(8deg)}}
+@media (max-width:720px){
+  .holiday-lights{width:110vw;top:-6px;opacity:.8}
+  .holiday-wreath{width:56px;bottom:64px}
+  .holiday-candy,.holiday-ornament{display:none}
+  .holiday-holly{width:40px;top:64px}
+}
+
+/* ─── Trineo = carrito (solo holiday) ─── */
+body.holiday-theme .cart-ico-holiday-hide{display:none!important}
+body.holiday-theme .holiday-sleigh-btn{
+  overflow:visible;
+  padding:5px 14px 5px 8px;
+  align-items:center;
+  gap:8px;
+}
+body.holiday-theme .sleigh-wrap{
+  position:relative;width:58px;height:40px;flex-shrink:0;
+  display:inline-block;margin-right:2px;
+}
+body.holiday-theme .sleigh-img{
+  position:absolute;inset:0;width:100%;height:100%;
+  object-fit:contain;z-index:1;pointer-events:none;
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.18));
+}
+body.holiday-theme .sleigh-gifts{
+  position:absolute;inset:0;z-index:2;pointer-events:none;
+}
+body.holiday-theme .sleigh-gift{
+  position:absolute;width:17px;height:17px;object-fit:contain;
+  transform-origin:center bottom;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.22));
+}
+body.holiday-theme .sleigh-gift-pop{animation:sleighGiftPop .42s cubic-bezier(.22,1,.36,1)}
+@keyframes sleighGiftPop{
+  0%{transform:translateX(-50%) translateY(8px) scale(.2);opacity:0}
+  60%{transform:translateX(-50%) translateY(-2px) scale(1.15);opacity:1}
+  100%{opacity:1}
+}
+body.holiday-theme .sleigh-fall{
+  position:absolute;left:0;right:0;top:0;bottom:-48px;
+  pointer-events:none;z-index:4;overflow:visible;
+}
+body.holiday-theme .sleigh-gift-fall{
+  position:absolute;top:4px;width:18px;height:18px;object-fit:contain;
+  animation:sleighGiftFall 1.25s var(--fall-delay,0s) linear infinite;
+  opacity:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.28));
+}
+@keyframes sleighGiftFall{
+  0%{transform:translateY(0) rotate(var(--fall-rot,0deg)) scale(.9);opacity:0}
+  10%{opacity:1}
+  100%{transform:translateY(58px) rotate(calc(var(--fall-rot,0deg) + 45deg)) scale(.75);opacity:0}
+}
+body.holiday-theme .sleigh-gift-burst{
+  position:fixed;width:18px;height:18px;object-fit:contain;z-index:1200;pointer-events:none;
+  animation:sleighGiftBurst 1s cubic-bezier(.2,.7,.2,1) forwards;
+}
+@keyframes sleighGiftBurst{
+  0%{transform:translate(0,0) rotate(0) scale(.6);opacity:1}
+  100%{transform:translate(var(--burst-x,20px),70px) rotate(var(--burst-rot,30deg)) scale(.85);opacity:0}
+}
+body.holiday-theme .holiday-sleigh-btn.sleigh-overflow{
+  animation:sleighShake .55s ease-in-out;
+}
+@keyframes sleighShake{
+  0%,100%{transform:translateY(-1px) rotate(0)}
+  25%{transform:translateY(-1px) rotate(-2deg)}
+  75%{transform:translateY(-1px) rotate(2deg)}
+}
+body.holiday-theme .empty-sleigh img{
+  width:72px;height:auto;display:block;margin:0 auto 6px;
+  filter:drop-shadow(0 4px 8px rgba(30,50,24,.18));
+}
+@media (max-width:600px){
+  body.holiday-theme .sleigh-wrap{width:50px;height:34px}
+  body.holiday-theme .sleigh-gift{width:13px;height:13px}
+  body.holiday-theme .holiday-sleigh-btn{padding:5px 11px 5px 7px}
+}
+@media (prefers-reduced-motion: reduce){
+  .holiday-star,.sleigh-gift-fall,.sleigh-gift-pop,.sleigh-gift-burst,
+  body.holiday-theme .holiday-sleigh-btn.sleigh-overflow{animation:none!important}
 }
