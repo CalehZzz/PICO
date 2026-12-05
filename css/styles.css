@@ -1857,7 +1857,7 @@ body.discount-mode .quote-add{
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   TEMA NAVIDEÑO (solo admins via body.holiday-theme)
+   TEMA NAVIDEÑO (body.holiday-theme — para todos)
    Paleta del logo: rojo festivo + verde bosque + oro + nieve.
    No pisa discount-mode (usa :not(.discount-mode)).
    ═══════════════════════════════════════════════════════════════ */
