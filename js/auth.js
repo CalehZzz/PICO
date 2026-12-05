@@ -117,6 +117,7 @@ function updateNavAuth() {
     if (stampsLabel) stampsLabel.textContent = isAdmin ? 'Tarjetas' : 'Mis tarjetas';
     isAdmin ? adminBtn.classList.remove('hidden') : adminBtn.classList.add('hidden');
     document.body.classList.toggle('is-admin', !!isAdmin);
+    if (typeof setHolidayTheme === 'function') setHolidayTheme(!!isAdmin);
     const invBtn = document.getElementById('inventoryNavBtn');
     isAdmin ? invBtn.classList.remove('hidden') : invBtn.classList.add('hidden');
     setJuegoVisible(!!isAdmin);
@@ -134,6 +135,7 @@ function updateNavAuth() {
     if (stampsBtn) stampsBtn.classList.add('hidden');
     adminBtn.classList.add('hidden');
     document.body.classList.remove('is-admin');
+    if (typeof setHolidayTheme === 'function') setHolidayTheme(false);
     document.getElementById('inventoryNavBtn').classList.add('hidden');
     setJuegoVisible(false);
     if (typeof syncQuoteAccess === 'function') syncQuoteAccess();

@@ -1855,3 +1855,285 @@ body.discount-mode .quote-send,
 body.discount-mode .quote-add{
   background:linear-gradient(135deg,#ff8a80,#e57373);
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   TEMA NAVIDEÑO (solo admins via body.holiday-theme)
+   Paleta del logo: rojo festivo + verde bosque + oro + nieve.
+   No pisa discount-mode (usa :not(.discount-mode)).
+   ═══════════════════════════════════════════════════════════════ */
+.holiday-snow{
+  position:fixed;inset:0;width:100vw;height:100vh;
+  pointer-events:none;z-index:10000;
+}
+body.holiday-theme:not(.discount-mode){
+  --b50:#f7faf5;--b100:#e8f0e4;--b200:#cfe0c8;--b300:#a8c49a;
+  --b400:#6d9a5c;--b500:#c03028;--b600:#b22222;--b700:#8b1a1a;
+  --s100:#f4f8f1;--s200:#e2ecdc;--s300:#b7d0aa;--s400:#d4a017;
+  --g50:#f6f8f5;--g100:#eef2ec;--g200:#e2e8df;--g300:#c5cfc0;
+  --g400:#7a8576;--g500:#5f6a5c;--g600:#3f4a3c;--g700:#2e3a2c;--g900:#1a2418;
+  --glow:0 8px 22px rgba(178,34,34,.32);
+  --glow-sm:0 4px 12px rgba(178,34,34,.26);
+  --sh1:0 1px 2px rgba(30,50,24,.05),0 4px 12px rgba(30,50,24,.05);
+  --sh2:0 6px 18px rgba(30,50,24,.08),0 2px 8px rgba(30,50,24,.05);
+  --sh3:0 18px 44px rgba(30,50,24,.12),0 8px 18px rgba(30,50,24,.07);
+  color:var(--g700);
+  background:#dfe8f2;
+}
+body.holiday-theme:not(.discount-mode)::before{
+  background:
+    radial-gradient(60% 50% at 10% -5%,rgba(178,34,34,.14) 0%,transparent 58%),
+    radial-gradient(55% 45% at 92% 0%,rgba(46,90,39,.16) 0%,transparent 55%),
+    radial-gradient(40% 35% at 50% 100%,rgba(212,160,23,.12) 0%,transparent 55%),
+    linear-gradient(180deg,#d5e2f0 0%,#e8eef5 45%,#dfe8e2 100%);
+}
+body.holiday-theme:not(.discount-mode) ::selection{background:rgba(178,34,34,.2);color:var(--g900)}
+
+/* Nav + logo navideño */
+body.holiday-theme:not(.discount-mode) nav{
+  background:rgba(255,255,255,.9);
+  border-color:rgba(178,34,34,.22);
+  box-shadow:0 10px 30px rgba(46,90,39,.12),0 2px 8px rgba(178,34,34,.08);
+}
+body.holiday-theme .brand-icon{
+  height:44px;
+  filter:drop-shadow(0 2px 4px rgba(46,90,39,.18));
+}
+body.holiday-theme .brand:hover .brand-icon{transform:scale(1.06) rotate(-2deg)}
+body.holiday-theme:not(.discount-mode) .nbtn{background:rgba(178,34,34,.1);color:var(--b600)}
+body.holiday-theme:not(.discount-mode) .nbtn-ghost{background:transparent;color:var(--g600)}
+body.holiday-theme:not(.discount-mode) .nbtn-ghost:hover{background:rgba(46,90,39,.1);color:var(--g900)}
+body.holiday-theme:not(.discount-mode) .nbtn-outline{
+  background:linear-gradient(135deg,#c03028,#2e5a27);color:#fff;
+  box-shadow:var(--glow-sm);
+}
+body.holiday-theme:not(.discount-mode) .nbtn-outline:hover{
+  background:linear-gradient(135deg,#b22222,#3a6e32);box-shadow:var(--glow);
+}
+body.holiday-theme:not(.discount-mode) .cart-btn{
+  background:linear-gradient(135deg,#c03028 0%,#b22222 55%,#2e5a27 100%);
+  box-shadow:0 4px 12px rgba(178,34,34,.35),0 2px 6px rgba(46,90,39,.2);
+}
+body.holiday-theme:not(.discount-mode) .cart-btn:hover{
+  box-shadow:0 8px 20px rgba(178,34,34,.45),0 4px 12px rgba(46,90,39,.28);
+}
+body.holiday-theme:not(.discount-mode) .cbadge{
+  background:linear-gradient(135deg,#d4a017,#c03028);
+  border-color:#fff;box-shadow:0 2px 6px rgba(178,34,34,.45);
+}
+body.holiday-theme:not(.discount-mode) .user-avatar{
+  background:linear-gradient(135deg,#c03028,#2e5a27);
+  box-shadow:0 2px 6px rgba(178,34,34,.35);
+}
+body.holiday-theme:not(.discount-mode) .nav-menu-btn{background:rgba(46,90,39,.1);color:var(--g900)}
+body.holiday-theme:not(.discount-mode) .nav-menu-btn:hover{background:rgba(46,90,39,.18)}
+
+/* Hero / catálogo */
+body.holiday-theme:not(.discount-mode) .cat-hero-eyebrow{
+  color:#8b1a1a;background:rgba(255,255,255,.82);
+  border-color:rgba(178,34,34,.22);
+}
+body.holiday-theme:not(.discount-mode) .cat-hero-title .grad{
+  background:linear-gradient(115deg,#c03028,#2e5a27,#d4a017);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;
+}
+body.holiday-theme:not(.discount-mode) .cat-title::before{background:linear-gradient(#c03028,#2e5a27)}
+body.holiday-theme:not(.discount-mode) .pcard{
+  background:rgba(255,255,255,.97);
+  border-color:rgba(46,90,39,.16);
+}
+body.holiday-theme:not(.discount-mode) .pcard:hover{border-color:rgba(178,34,34,.35)}
+body.holiday-theme:not(.discount-mode) .search-wrap:focus-within{
+  border-color:rgba(178,34,34,.4);
+  box-shadow:0 0 0 4px rgba(178,34,34,.12),var(--sh1);
+}
+body.holiday-theme:not(.discount-mode) .filter-btn.is-filtered{
+  background:linear-gradient(135deg,#c03028,#2e5a27);
+  box-shadow:var(--glow-sm);
+}
+body.holiday-theme:not(.discount-mode) .filter-item:hover{background:rgba(178,34,34,.08);color:var(--b600)}
+body.holiday-theme:not(.discount-mode) .filter-item.active{background:rgba(46,90,39,.12);color:#2e5a27}
+
+/* Botones primarios / add / checkout — “gorro de nieve” */
+body.holiday-theme:not(.discount-mode) .btn-pri,
+body.holiday-theme:not(.discount-mode) .btn-checkout,
+body.holiday-theme:not(.discount-mode) .btn-auth,
+body.holiday-theme:not(.discount-mode) .btn-track,
+body.holiday-theme:not(.discount-mode) .add-btn{
+  background:linear-gradient(135deg,#c03028 0%,#b22222 52%,#2e5a27 100%);
+  box-shadow:var(--glow);
+  position:relative;
+  overflow:hidden;
+}
+body.holiday-theme:not(.discount-mode) .btn-pri:hover,
+body.holiday-theme:not(.discount-mode) .btn-checkout:hover{
+  box-shadow:0 14px 32px rgba(178,34,34,.42);
+}
+body.holiday-theme:not(.discount-mode) .btn-pri::before,
+body.holiday-theme:not(.discount-mode) .btn-checkout::before,
+body.holiday-theme:not(.discount-mode) .btn-auth::before,
+body.holiday-theme:not(.discount-mode) .btn-track::before{
+  content:'';position:absolute;left:6%;right:6%;top:0;height:11px;
+  background:
+    radial-gradient(9px 7px at 18% 0,#fff 98%,transparent),
+    radial-gradient(11px 8px at 42% 0,#fff 98%,transparent),
+    radial-gradient(10px 7px at 68% 0,#fff 98%,transparent),
+    radial-gradient(9px 7px at 88% 0,#fff 98%,transparent),
+    linear-gradient(180deg,#fff 0%,#f2f7ff 55%,transparent 100%);
+  border-radius:0 0 45% 45%;
+  opacity:.95;pointer-events:none;z-index:1;
+}
+body.holiday-theme:not(.discount-mode) .btn-sec:hover{
+  border-color:rgba(46,90,39,.35);background:var(--g50);
+}
+body.holiday-theme:not(.discount-mode) .add-btn:hover{
+  box-shadow:0 8px 20px rgba(178,34,34,.4);
+}
+
+/* Carrito */
+body.holiday-theme:not(.discount-mode) .cpanel{border-left:1px solid rgba(178,34,34,.18)}
+body.holiday-theme:not(.discount-mode) .cpanel-hd{border-bottom-color:rgba(46,90,39,.16);position:relative}
+body.holiday-theme:not(.discount-mode) .cpanel-hd::after{
+  content:'';position:absolute;left:14px;right:14px;top:0;height:6px;
+  background:linear-gradient(180deg,#fff,#eef4ff 60%,transparent);
+  border-radius:0 0 50% 50%;pointer-events:none;opacity:.95;
+}
+body.holiday-theme:not(.discount-mode) .citem{background:var(--g50);border-color:rgba(46,90,39,.12)}
+body.holiday-theme:not(.discount-mode) .citem:hover{border-color:rgba(178,34,34,.3)}
+body.holiday-theme:not(.discount-mode) .ship-fill{
+  background:linear-gradient(90deg,#c03028,#2e5a27);
+  box-shadow:0 1px 6px rgba(178,34,34,.35);
+}
+body.holiday-theme:not(.discount-mode) .ship-rec-add{
+  background:linear-gradient(135deg,#c03028,#2e5a27);
+}
+
+/* Modales — nieve arriba + holly en esquinas */
+body.holiday-theme:not(.discount-mode) .modal{
+  border-color:rgba(46,90,39,.22);
+  box-shadow:0 24px 60px rgba(30,50,24,.16),0 0 0 1px rgba(178,34,34,.08);
+  position:relative;
+  overflow:hidden;
+  background:
+    radial-gradient(circle at 12% 8%,rgba(255,255,255,.95) 0 6px,transparent 7px),
+    radial-gradient(circle at 88% 10%,rgba(255,224,138,.7) 0 3px,transparent 4px),
+    #fff;
+}
+body.holiday-theme:not(.discount-mode) .modal::before{
+  content:'';position:absolute;left:4%;right:4%;top:0;height:16px;z-index:2;
+  background:
+    radial-gradient(14px 12px at 10% 0,#fff 98%,transparent),
+    radial-gradient(18px 14px at 26% 0,#fff 98%,transparent),
+    radial-gradient(15px 13px at 46% 0,#fff 98%,transparent),
+    radial-gradient(17px 14px at 66% 0,#fff 98%,transparent),
+    radial-gradient(14px 12px at 84% 0,#fff 98%,transparent),
+    radial-gradient(12px 10px at 94% 0,#fff 98%,transparent),
+    linear-gradient(180deg,#fff 0%,#eef4ff 50%,transparent 100%);
+  box-shadow:0 2px 0 rgba(178,34,34,.08);
+  pointer-events:none;
+}
+body.holiday-theme:not(.discount-mode) .modal::after{
+  content:'';position:absolute;right:14px;bottom:12px;width:18px;height:18px;z-index:2;
+  background:
+    radial-gradient(circle at 70% 70%,#c03028 0 2.5px,transparent 3px),
+    radial-gradient(circle at 45% 78%,#c03028 0 2px,transparent 2.5px),
+    radial-gradient(circle at 62% 48%,#c03028 0 2px,transparent 2.5px),
+    radial-gradient(ellipse 55% 35% at 30% 55%,#2e5a27 0 55%,transparent 56%),
+    radial-gradient(ellipse 50% 32% at 55% 40%,#2e5a27 0 55%,transparent 56%),
+    radial-gradient(ellipse 48% 30% at 75% 55%,#2e5a27 0 55%,transparent 56%);
+  opacity:.9;pointer-events:none;
+}
+body.holiday-theme:not(.discount-mode) .mhd{border-bottom-color:rgba(46,90,39,.14);padding-top:28px}
+body.holiday-theme:not(.discount-mode) .atab.active{color:var(--b600);background:rgba(178,34,34,.1)}
+body.holiday-theme:not(.discount-mode) .finput:focus,
+body.holiday-theme:not(.discount-mode) .fselect:focus,
+body.holiday-theme:not(.discount-mode) .pd-desc-edit:focus,
+body.holiday-theme:not(.discount-mode) .track-bar input:focus,
+body.holiday-theme:not(.discount-mode) .page-input:focus{
+  border-color:rgba(178,34,34,.45);
+  box-shadow:0 0 0 4px rgba(178,34,34,.12);
+}
+body.holiday-theme:not(.discount-mode) .osummary{
+  background:linear-gradient(135deg,rgba(178,34,34,.06),rgba(46,90,39,.07));
+  border-color:rgba(46,90,39,.18);
+}
+body.holiday-theme:not(.discount-mode) .scode-box{
+  background:linear-gradient(140deg,var(--b50),#fff8e8);
+  border-color:rgba(178,34,34,.28);
+}
+body.holiday-theme:not(.discount-mode) .sicon{
+  background:linear-gradient(135deg,#c03028,#2e5a27);
+  box-shadow:0 8px 20px rgba(178,34,34,.3);
+}
+body.holiday-theme:not(.discount-mode) .pd-chip.is-selected{
+  border-color:var(--b500);background:rgba(178,34,34,.1);color:var(--b600);
+  box-shadow:0 0 0 3px rgba(178,34,34,.12);
+}
+body.holiday-theme:not(.discount-mode) .ochip,
+body.holiday-theme:not(.discount-mode) .profile-saved-tag,
+body.holiday-theme:not(.discount-mode) .pd-tag{
+  background:rgba(178,34,34,.1);color:var(--b600);border-color:rgba(178,34,34,.2);
+}
+
+/* Auth sidebar */
+body.holiday-theme:not(.discount-mode) .auth-box{
+  border-color:rgba(46,90,39,.18);
+  box-shadow:0 18px 44px rgba(30,50,24,.14);
+}
+body.holiday-theme:not(.discount-mode) .auth-box::before{
+  content:'';position:absolute;left:10%;right:10%;top:0;height:8px;
+  background:linear-gradient(180deg,#fff,#eef4ff 60%,transparent);
+  border-radius:0 0 50% 50%;pointer-events:none;
+}
+
+/* Footer festivo */
+body.holiday-theme:not(.discount-mode) .site-footer{
+  background:linear-gradient(165deg,#1a2418 0%,#2e5a27 48%,#3a1a1a 100%);
+  color:#d7e4d2;
+  border-top:1px solid rgba(212,160,23,.28);
+}
+body.holiday-theme:not(.discount-mode) .foot-brand{
+  background:linear-gradient(115deg,#ff6b63,#fff,#5cb85c,#d4a017);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;
+}
+body.holiday-theme:not(.discount-mode) .foot-link{color:#d7e4d2}
+body.holiday-theme:not(.discount-mode) .foot-link:hover{color:#ffe08a}
+body.holiday-theme:not(.discount-mode) .foot-h{color:#f0c14b}
+body.holiday-theme:not(.discount-mode) .foot-tag,
+body.holiday-theme:not(.discount-mode) .foot-bottom,
+body.holiday-theme:not(.discount-mode) .foot-static{color:#a8bfa2}
+
+/* Toast */
+body.holiday-theme:not(.discount-mode) .toast{
+  background:linear-gradient(135deg,#1a2418,#2e5a27);
+  box-shadow:0 12px 28px rgba(30,50,24,.3);
+}
+
+/* Quote fab */
+body.holiday-theme:not(.discount-mode) .quote-fab{
+  background:linear-gradient(135deg,#c03028,#2e5a27);
+  box-shadow:0 12px 30px rgba(178,34,34,.28);
+}
+body.holiday-theme:not(.discount-mode) .quote-bubble-user,
+body.holiday-theme:not(.discount-mode) .quote-send,
+body.holiday-theme:not(.discount-mode) .quote-add{
+  background:linear-gradient(135deg,#c03028,#2e5a27);
+}
+
+/* Luces navideñas sutiles en el borde del nav (solo admin holiday) */
+body.holiday-theme:not(.discount-mode) nav::after{
+  content:'';position:absolute;left:18px;right:18px;top:2px;height:4px;
+  background:repeating-linear-gradient(90deg,
+    #c03028 0 6px,transparent 6px 14px,
+    #3b82f6 14px 20px,transparent 20px 28px,
+    #d4a017 28px 34px,transparent 34px 42px,
+    #2e5a27 42px 48px,transparent 48px 56px);
+  border-radius:999px;opacity:.85;pointer-events:none;
+  animation:holidayLights 1.8s ease-in-out infinite alternate;
+}
+@keyframes holidayLights{
+  from{opacity:.55;filter:brightness(.9)}
+  to{opacity:1;filter:brightness(1.25)}
+}
+@media (prefers-reduced-motion: reduce){
+  body.holiday-theme:not(.discount-mode) nav::after{animation:none}
+}
