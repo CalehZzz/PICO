@@ -1862,8 +1862,9 @@ body.discount-mode .quote-add{
    No pisa discount-mode (usa :not(.discount-mode)).
    ═══════════════════════════════════════════════════════════════ */
 .holiday-snow{
+  /* Debajo de nav/carrito/modales para no tapar CTAs como Confirmar Pedido */
   position:fixed;inset:0;width:100vw;height:100vh;
-  pointer-events:none;z-index:10000;
+  pointer-events:none;z-index:150;
 }
 body.holiday-theme:not(.discount-mode){
   --b50:#f7faf5;--b100:#e8f0e4;--b200:#cfe0c8;--b300:#a8c49a;
@@ -1953,34 +1954,18 @@ body.holiday-theme:not(.discount-mode) .filter-btn.is-filtered{
 body.holiday-theme:not(.discount-mode) .filter-item:hover{background:rgba(178,34,34,.08);color:var(--b600)}
 body.holiday-theme:not(.discount-mode) .filter-item.active{background:rgba(46,90,39,.12);color:#2e5a27}
 
-/* Botones primarios / add / checkout — “gorro de nieve” */
+/* Botones primarios / add / checkout — paleta festiva (sin “nieve” encima) */
 body.holiday-theme:not(.discount-mode) .btn-pri,
 body.holiday-theme:not(.discount-mode) .btn-checkout,
 body.holiday-theme:not(.discount-mode) .btn-auth,
 body.holiday-theme:not(.discount-mode) .btn-track,
 body.holiday-theme:not(.discount-mode) .add-btn{
-  background:linear-gradient(135deg,#c03028 0%,#b22222 52%,#2e5a27 100%);
+  background:linear-gradient(135deg,#c03028 0%,#b22222 55%,#2e5a27 100%);
   box-shadow:var(--glow);
-  position:relative;
-  overflow:hidden;
 }
 body.holiday-theme:not(.discount-mode) .btn-pri:hover,
 body.holiday-theme:not(.discount-mode) .btn-checkout:hover{
   box-shadow:0 14px 32px rgba(178,34,34,.42);
-}
-body.holiday-theme:not(.discount-mode) .btn-pri::before,
-body.holiday-theme:not(.discount-mode) .btn-checkout::before,
-body.holiday-theme:not(.discount-mode) .btn-auth::before,
-body.holiday-theme:not(.discount-mode) .btn-track::before{
-  content:'';position:absolute;left:6%;right:6%;top:0;height:11px;
-  background:
-    radial-gradient(9px 7px at 18% 0,#fff 98%,transparent),
-    radial-gradient(11px 8px at 42% 0,#fff 98%,transparent),
-    radial-gradient(10px 7px at 68% 0,#fff 98%,transparent),
-    radial-gradient(9px 7px at 88% 0,#fff 98%,transparent),
-    linear-gradient(180deg,#fff 0%,#f2f7ff 55%,transparent 100%);
-  border-radius:0 0 45% 45%;
-  opacity:.95;pointer-events:none;z-index:1;
 }
 body.holiday-theme:not(.discount-mode) .btn-sec:hover{
   border-color:rgba(46,90,39,.35);background:var(--g50);
@@ -1991,12 +1976,7 @@ body.holiday-theme:not(.discount-mode) .add-btn:hover{
 
 /* Carrito */
 body.holiday-theme:not(.discount-mode) .cpanel{border-left:1px solid rgba(178,34,34,.18)}
-body.holiday-theme:not(.discount-mode) .cpanel-hd{border-bottom-color:rgba(46,90,39,.16);position:relative}
-body.holiday-theme:not(.discount-mode) .cpanel-hd::after{
-  content:'';position:absolute;left:14px;right:14px;top:0;height:6px;
-  background:linear-gradient(180deg,#fff,#eef4ff 60%,transparent);
-  border-radius:0 0 50% 50%;pointer-events:none;opacity:.95;
-}
+body.holiday-theme:not(.discount-mode) .cpanel-hd{border-bottom-color:rgba(46,90,39,.16)}
 body.holiday-theme:not(.discount-mode) .citem{background:var(--g50);border-color:rgba(46,90,39,.12)}
 body.holiday-theme:not(.discount-mode) .citem:hover{border-color:rgba(178,34,34,.3)}
 body.holiday-theme:not(.discount-mode) .ship-fill{
@@ -2007,42 +1987,30 @@ body.holiday-theme:not(.discount-mode) .ship-rec-add{
   background:linear-gradient(135deg,#c03028,#2e5a27);
 }
 
-/* Modales — nieve arriba + holly en esquinas */
+/* Modales — acento festivo sin romper overflow-y:auto (checkout necesita scroll) */
 body.holiday-theme:not(.discount-mode) .modal{
   border-color:rgba(46,90,39,.22);
   box-shadow:0 24px 60px rgba(30,50,24,.16),0 0 0 1px rgba(178,34,34,.08);
-  position:relative;
-  overflow:hidden;
   background:
     radial-gradient(circle at 12% 8%,rgba(255,255,255,.95) 0 6px,transparent 7px),
     radial-gradient(circle at 88% 10%,rgba(255,224,138,.7) 0 3px,transparent 4px),
     #fff;
 }
-body.holiday-theme:not(.discount-mode) .modal::before{
-  content:'';position:absolute;left:4%;right:4%;top:0;height:16px;z-index:2;
+body.holiday-theme:not(.discount-mode) .mhd{
+  border-bottom-color:rgba(46,90,39,.14);
+  position:relative;
+  padding-top:28px;
+}
+body.holiday-theme:not(.discount-mode) .mhd::before{
+  content:'';position:absolute;left:8%;right:8%;top:0;height:12px;z-index:1;
   background:
-    radial-gradient(14px 12px at 10% 0,#fff 98%,transparent),
-    radial-gradient(18px 14px at 26% 0,#fff 98%,transparent),
-    radial-gradient(15px 13px at 46% 0,#fff 98%,transparent),
-    radial-gradient(17px 14px at 66% 0,#fff 98%,transparent),
-    radial-gradient(14px 12px at 84% 0,#fff 98%,transparent),
-    radial-gradient(12px 10px at 94% 0,#fff 98%,transparent),
-    linear-gradient(180deg,#fff 0%,#eef4ff 50%,transparent 100%);
-  box-shadow:0 2px 0 rgba(178,34,34,.08);
+    radial-gradient(12px 10px at 14% 0,#fff 98%,transparent),
+    radial-gradient(15px 11px at 38% 0,#fff 98%,transparent),
+    radial-gradient(13px 10px at 62% 0,#fff 98%,transparent),
+    radial-gradient(12px 10px at 86% 0,#fff 98%,transparent),
+    linear-gradient(180deg,#fff 0%,#eef4ff 55%,transparent 100%);
   pointer-events:none;
 }
-body.holiday-theme:not(.discount-mode) .modal::after{
-  content:'';position:absolute;right:14px;bottom:12px;width:18px;height:18px;z-index:2;
-  background:
-    radial-gradient(circle at 70% 70%,#c03028 0 2.5px,transparent 3px),
-    radial-gradient(circle at 45% 78%,#c03028 0 2px,transparent 2.5px),
-    radial-gradient(circle at 62% 48%,#c03028 0 2px,transparent 2.5px),
-    radial-gradient(ellipse 55% 35% at 30% 55%,#2e5a27 0 55%,transparent 56%),
-    radial-gradient(ellipse 50% 32% at 55% 40%,#2e5a27 0 55%,transparent 56%),
-    radial-gradient(ellipse 48% 30% at 75% 55%,#2e5a27 0 55%,transparent 56%);
-  opacity:.9;pointer-events:none;
-}
-body.holiday-theme:not(.discount-mode) .mhd{border-bottom-color:rgba(46,90,39,.14);padding-top:28px}
 body.holiday-theme:not(.discount-mode) .atab.active{color:var(--b600);background:rgba(178,34,34,.1)}
 body.holiday-theme:not(.discount-mode) .finput:focus,
 body.holiday-theme:not(.discount-mode) .fselect:focus,
