@@ -66,11 +66,11 @@ function _normalizeGroupColors(raw) {
   return out;
 }
 
-/** Escala de la foto en la tarjeta del catálogo (50–100 %). Default 100 = llena el recuadro. */
+/** Escala de la foto en la tarjeta del catálogo (50–150 %). Default 100 = llena el recuadro; >100 acerca/recorta. */
 function normalizeImageScale(v) {
   const n = typeof v === 'number' ? v : parseInt(v, 10);
   if (!isFinite(n)) return 100;
-  return Math.max(50, Math.min(100, Math.round(n)));
+  return Math.max(50, Math.min(150, Math.round(n)));
 }
 
 /** Fotos extra del inventario (`imageUrls`). Sin duplicar la portada. Máx. 8. */

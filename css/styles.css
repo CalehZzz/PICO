@@ -748,7 +748,7 @@ body.discount-mode .pcard-fire-shell .add-btn{
 .pimg-photo{width:var(--pimg-scale,100%);height:var(--pimg-scale,100%);object-fit:contain;
   display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
   transition:transform .55s var(--ease),width .2s var(--ease),height .2s var(--ease);
-  background:#fff;max-width:100%;max-height:100%;
+  background:#fff;
   content-visibility:auto}
 .pcard:hover .pimg-photo{transform:translate(-50%,-50%) scale(1.06)}
 .pimg-emoji{position:relative;z-index:1;filter:drop-shadow(0 8px 16px rgba(17,24,39,.14));transition:transform .45s var(--spring)}
@@ -1067,7 +1067,7 @@ body.discount-mode .qspin-btn:hover{background:rgba(255,138,128,.14)}
   position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .pd-card-preview img,.pd-card-preview-frame img{
   width:var(--pimg-scale,100%);height:var(--pimg-scale,100%);object-fit:contain;
-  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;max-width:100%;max-height:100%}
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff}
 .pd-card-preview-hint,.pd-card-preview-hint{font-size:.72rem;font-weight:700;color:var(--g400);
   text-align:center;margin-top:8px;letter-spacing:.02em}
 

@@ -1002,7 +1002,7 @@ async function saveProductDesc(id) {
 }
 
 // ── Escala de la vista previa en catálogo (solo ADMIN) ──
-// Baja el % para que la foto de la tarjeta no toque los bordes (más margen blanco).
+// <100% = más margen blanco; >100% = acerca/recorta dentro del recuadro.
 function startEditProductImageScale(id) {
   if (!isAdmin) return;
   const p = products.find(x => x.id === id);
@@ -1033,7 +1033,7 @@ function startEditProductImageScale(id) {
       `<label class="pd-img-scale-label" for="pdImgScaleInput">Tamaño en la tarjeta` +
         `<span id="pdImgScaleVal">${cur}%</span>` +
       `</label>` +
-      `<input type="range" id="pdImgScaleInput" class="pd-img-scale-range" min="50" max="100" step="1" value="${cur}"` +
+      `<input type="range" id="pdImgScaleInput" class="pd-img-scale-range" min="50" max="150" step="1" value="${cur}"` +
         ` oninput="previewProductImageScale(this.value, '${id}')">` +
       `<div class="pd-desc-actions">` +
         `<button class="btn-sec" onclick="cancelEditProductImageScale('${id}')">Cancelar</button>` +
@@ -1045,7 +1045,7 @@ function startEditProductImageScale(id) {
 function previewProductImageScale(val, productId) {
   const scale = (typeof normalizeImageScale === 'function')
     ? normalizeImageScale(val)
-    : Math.max(50, Math.min(100, parseInt(val, 10) || 100));
+    : Math.max(50, Math.min(150, parseInt(val, 10) || 100));
   const label = document.getElementById('pdImgScaleVal');
   if (label) label.textContent = scale + '%';
   // Mini vista previa dentro del editor (tarjeta).
@@ -1070,7 +1070,7 @@ async function saveProductImageScale(id) {
   if (!p || !input) return;
   const nuevo = (typeof normalizeImageScale === 'function')
     ? normalizeImageScale(input.value)
-    : Math.max(50, Math.min(100, parseInt(input.value, 10) || 100));
+    : Math.max(50, Math.min(150, parseInt(input.value, 10) || 100));
   const btn = document.getElementById('pdImgScaleSaveBtn');
   if (btn) { btn.disabled = true; btn.textContent = 'Guardando...'; }
   try {
