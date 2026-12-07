@@ -1347,117 +1347,83 @@ async function placeOrder() {
   }
 
   try {
-    // Stock unificado: se descuenta el campo "stock" (Central). Nunca stockCdb/stockExsal.
+    if (!currentUser || !currentUser.uid) {
+      showToast('Inicia sesión para realizar el pedido');
+      return;
+    }
 
-    // ── Verificar que haya stock suficiente y descontarlo de forma ATÓMICA, justo antes de crear el pedido ──
-    // (aplica a TODO tipo de pedido: tarjeta, efectivo, sucursal o domicilio). Si no alcanza, no se crea el pedido.
-    const freshPins = {};
-    await db.runTransaction(async (tx) => {
-      // Una sola resta por producto raíz (varios colores → stock compartido).
-      const needById = cartStockNeedsByProduct();
-      const ids = Object.keys(needById);
-      const snaps = await Promise.all(ids.map(id => tx.get(db.collection('productos').doc(id))));
-      // 1) Validar disponibilidad de cada producto
-      for (let k = 0; k < ids.length; k++) {
-        const snap = snaps[k];
-        const need = needById[ids[k]] || 0;
-        const data = snap.exists ? snap.data() : null;
-        freshPins[ids[k]] = {
-          tienePines: !!(data && data.tienePines === true),
-          pinesSoldados: !!(data && data.pinesSoldados === true)
-        };
-        const have = readProductStock(data);
-        if (!snap.exists || have < need) {
-          const nombre = (data && data.name) ? data.name : 'un producto';
-          throw new Error('STOCK_INSUFICIENTE:: No hay stock suficiente de "' + nombre + '" (disponible: ' + have + ', solicitado: ' + need + ')');
-        }
-      }
-      // 2) Descontar el campo "stock" (Central). No se escribe stockCdb ni stockExsal.
-      for (let k = 0; k < ids.length; k++) {
-        tx.update(db.collection('productos').doc(ids[k]), stockWritePatch(
-          -(needById[ids[k]] || 0),
-          firebase.firestore.FieldValue
-        ));
-      }
-    });
-
-    // Copia de tienePines / pinesSoldados al momento del pedido.
-    // Solo se cobra soldar si tiene pines, no vienen soldados y el cliente marcó.
-    let extraPines = 0;
-    items.forEach(line => {
-      const snap = freshPins[line.id] || {};
-      const tiene = snap.tienePines === true;
-      const ya = snap.pinesSoldados === true;
-      const soldar = tiene && !ya && line.soldarPines === true;
-      line.tienePines = tiene;
-      line.pinesSoldados = ya;
-      line.soldarPines = soldar;
-      line.extraPines = extraPinesForQty(line.qty, soldar);
-      extraPines += line.extraPines;
-    });
-    extraPines = +extraPines.toFixed(2);
-    const orderPct = selectedDiscount ? (selectedDiscount.porcentaje || 0) : 0;
-    const productsNet = orderPct > 0
-      ? +(rawTotal * (1 - orderPct / 100)).toFixed(2)
+    // Créditos pedidos al servidor (él decide el tope real).
+    const orderPctGuess = selectedDiscount ? (selectedDiscount.porcentaje || 0) : 0;
+    const productsNetGuess = orderPctGuess > 0
+      ? +(rawTotal * (1 - orderPctGuess / 100)).toFixed(2)
       : +rawTotal.toFixed(2);
-    if (selectedDiscount) discFields.totalConDescuento = +(productsNet + extraPines).toFixed(2);
-    else discFields.totalConDescuento = null;
-    const shipCost = esDomicilio ? getShippingCost(productsNet) : 0;
-    const chargeBase = +(productsNet + extraPines).toFixed(2);
-    const creditsAmt = (!selectedDiscount && typeof getCreditsAppliedAmount === 'function')
-      ? getCreditsAppliedAmount(chargeBase) : 0;
-    const payableProducts = +Math.max(0, chargeBase - creditsAmt).toFixed(2);
-    const totalConEnvio = +(payableProducts + shipCost).toFixed(2);
-
-    const docRef = await db.collection('pedidos').add({
-      code, name, grade, section, items,
-      total:               +rawTotal.toFixed(2),
-      extraPines:          extraPines,
-      totalConDescuento:   discFields.totalConDescuento,
-      discountId:          discFields.discountId,
-      discountName:        discFields.discountName,
-      discountPct:         discFields.discountPct,
-      discountCode:        discFields.discountCode,
-      discountCodeId:      discFields.discountCodeId,
-      stampCardCode:       discFields.stampCardCode,
-      discountSource:      discFields.discountSource,
-      descuentoConsumido:  false,
-      stampApplied:        false,
-      sucursal:    sucursal,
-      tipoEntrega: esDomicilio ? 'domicilio' : 'pickup',
-      uniTelefono: uniPhone || null,               // teléfono para retiro en Universidad Don Bosco
-      cdbTelefono: cdbPhone || null,               // teléfono para retiro en Colegio Don Bosco
-      visitaInstitucion: visitaInstitucion || null, // institución "Otros" (se atiende como domicilio)
-      envio:       envio,        // {nombre, telefono, telefono2, departamento, municipio, direccion, referencia, indicaciones} o null
-      // Costo de envío y total que paga el cliente (NO afectan stats: 'total' sigue siendo solo productos)
-      envioCosto:    shipCost,
-      costoEnvioReal: null,      // lo ingresa el admin al confirmar (costo real del courier) — SOLO admin
-      totalConEnvio: +(payableProducts + shipCost).toFixed(2),
-      payableAfterCredits: payableProducts,
-      creditsRequested: creditsAmt > 0 ? creditsAmt : null,
-      metodoPago:  metodoPago,   // 'tarjeta' | 'efectivo'
-      paymentStatus: metodoPago === 'tarjeta' ? 'pending' : 'efectivo',
-      comisionWompi: null,       // la calcula el servidor al confirmar el pago (solo tarjeta) — SOLO admin
-      statsRecorded: false,      // estadísticas de venta registradas (tarjeta: al pagar / efectivo: al entregar)
-      ingresoEnvioRegistrado: false, // envío cobrado ya sumado a ventas/ingresos (tarjeta: al pagar / efectivo: al entregar)
-      costoEnvioRegistrado:   false, // envío real ya sumado a costos (al confirmar/asignar guía)
-      trackingId:  null,         // número; lo asigna el admin junto con trackingUrl
-      trackingUrl: null,         // link al que lleva el número en la vista del cliente
-      confirmedAt: null,
-      status:      'pending',
-      // El stock se descuenta SIEMPRE al crear el pedido (transacción de arriba).
-      stockDeducted: true,
-      createdAt:   firebase.firestore.FieldValue.serverTimestamp(),
-      deliveredAt: null,
-      userId:      currentUser?.uid   || null,
-      email:       currentUser?.email || null
+    let extraPinesGuess = 0;
+    items.forEach(line => {
+      extraPinesGuess += extraPinesForQty(line.qty, line.soldarPines === true);
     });
+    extraPinesGuess = +extraPinesGuess.toFixed(2);
+    const chargeBaseGuess = +(productsNetGuess + extraPinesGuess).toFixed(2);
+    const creditsAmtGuess = (!selectedDiscount && typeof getCreditsAppliedAmount === 'function')
+      ? getCreditsAppliedAmount(chargeBaseGuess) : 0;
+
+    // Crear pedido + descontar stock en Cloud Function (Admin SDK).
+    // Evita "Missing or insufficient permissions" al escribir productos.stock
+    // desde el navegador tras la unificación a Central.
+    const fn = firebase.functions().httpsCallable('crearPedido');
+    const fnRes = await fn({
+      code, name, grade, section,
+      sucursal,
+      metodoPago,
+      uniTelefono: uniPhone || null,
+      cdbTelefono: cdbPhone || null,
+      visitaInstitucion: visitaInstitucion || null,
+      envio,
+      items: items.map(line => ({
+        id: line.id,
+        name: line.name,
+        qty: line.qty,
+        price: line.price,
+        soldarPines: line.soldarPines === true,
+        colorId: line.colorId || null,
+        colorLabel: line.colorLabel || null,
+        color: line.color || null
+      })),
+      discount: {
+        discountId: discFields.discountId,
+        discountName: discFields.discountName,
+        discountPct: discFields.discountPct,
+        discountCode: discFields.discountCode,
+        discountCodeId: discFields.discountCodeId,
+        stampCardCode: discFields.stampCardCode,
+        discountSource: discFields.discountSource
+      },
+      creditsRequested: creditsAmtGuess > 0 ? creditsAmtGuess : 0
+    });
+    const created = (fnRes && fnRes.data) ? fnRes.data : {};
+    const orderId = created.orderId;
+    if (!orderId) throw new Error('El servidor no devolvió el pedido.');
+
+    const docRef = db.collection('pedidos').doc(orderId);
+    const codeFinal = created.code || code;
+    const itemsFinal = Array.isArray(created.items) && created.items.length ? created.items : items;
+    const extraPines = Number(created.extraPines) || 0;
+    const shipCost = Number(created.shipCost) || 0;
+    const creditsAmt = Number(created.creditsRequested) || 0;
+    const rawTotalFinal = Number(created.rawTotal);
+    const rawTotalUse = isFinite(rawTotalFinal) ? rawTotalFinal : +rawTotal.toFixed(2);
+    const totalConEnvio = Number(created.totalConEnvio);
+    const totalConEnvioUse = isFinite(totalConEnvio)
+      ? totalConEnvio
+      : +(Math.max(0, (Number(created.payableProducts) || 0)) + shipCost).toFixed(2);
+    discFields.totalConDescuento = created.totalConDescuento != null ? created.totalConDescuento : null;
+    if (created.discountPct != null) discFields.discountPct = created.discountPct;
+    if (created.discountName != null) discFields.discountName = created.discountName;
 
     // Aplicar créditos en servidor (autoritativo). Si falla, el pedido queda sin créditos.
     let creditsUsedFinal = 0;
     if (creditsAmt > 0 && typeof aplicarCreditosAlPedido === 'function') {
       try {
-        const credRes = await aplicarCreditosAlPedido(docRef.id, creditsAmt);
+        const credRes = await aplicarCreditosAlPedido(orderId, creditsAmt);
         creditsUsedFinal = Math.max(0, Number(credRes && credRes.creditsUsed) || 0);
       } catch (e) {
         console.warn('aplicarCreditos:', e);
@@ -1468,7 +1434,7 @@ async function placeOrder() {
 
     // Consumir código promocional / archivar tarjeta de sellos (servidor). No bloquea el pedido.
     if (typeof consumirDescuentoTrasPedido === 'function') {
-      consumirDescuentoTrasPedido(docRef.id).catch(e => console.warn('consumirDescuento:', e));
+      consumirDescuentoTrasPedido(orderId).catch(e => console.warn('consumirDescuento:', e));
     }
 
     // ── Factura + correo de aviso ──────────────────────────────────────────
@@ -1482,7 +1448,7 @@ async function placeOrder() {
     if (metodoPago === 'efectivo') deferUntilPaid = false;
     if (deferUntilPaid) {
       try {
-        const freshPay = await db.collection('pedidos').doc(docRef.id).get();
+        const freshPay = await docRef.get();
         const fd = freshPay.exists ? (freshPay.data() || {}) : {};
         if (fd.creditsFullyPaid === true || fd.paymentStatus === 'credits') {
           deferUntilPaid = false;
@@ -1493,8 +1459,8 @@ async function placeOrder() {
     }
 
     const mailPayload = {
-      code, name, grade, section, items,
-      total: +rawTotal.toFixed(2),
+      code: codeFinal, name, grade, section, items: itemsFinal,
+      total: rawTotalUse,
       extraPines,
       totalConDescuento: discFields.totalConDescuento,
       discountName: discFields.discountName,
@@ -1505,7 +1471,7 @@ async function placeOrder() {
       telefonoRetiro: cdbPhone || uniPhone || null,
       envio,
       envioCosto:    shipCost,
-      totalConEnvio: +(payableProducts + shipCost).toFixed(2),
+      totalConEnvio: totalConEnvioUse,
       creditsUsed: creditsUsedFinal || null,
       metodoPago,
       email: currentUser?.email || null
@@ -1522,7 +1488,7 @@ async function placeOrder() {
       } catch (e) { console.warn('No se pudo marcar factura/correo pendientes de pago:', e); }
     } else {
       try {
-        await sendOrderEmail(docRef.id, mailPayload);
+        await sendOrderEmail(orderId, mailPayload);
         await docRef.update({ mailNotifySent: true, mailNotifyPendientePago: false }).catch(() => {});
       } catch (e) {
         console.warn('No se pudo encolar el correo de aviso:', e);
@@ -1530,9 +1496,9 @@ async function placeOrder() {
 
       // Factura al instante (efectivo / créditos 100%). Esperar antes de seguir.
       try {
-        await crearYEnviarFacturaPedido(docRef.id, {
-          code, name, items,
-          total: +rawTotal.toFixed(2),
+        await crearYEnviarFacturaPedido(orderId, {
+          code: codeFinal, name, items: itemsFinal,
+          total: rawTotalUse,
           extraPines,
           totalConDescuento: discFields.totalConDescuento,
           discountName: discFields.discountName,
@@ -1552,15 +1518,6 @@ async function placeOrder() {
       }
     }
 
-    // El stock ya se verificó y descontó en la transacción de arriba (antes de crear el pedido).
-
-    // Incrementar contador de pedidos pendientes en estadísticas (tiempo real, NO se resetea por mes)
-    try {
-      await db.collection('estadisticas').doc(STAT_DOC_CENTRAL).set({
-        pedidosPendientes: firebase.firestore.FieldValue.increment(1)
-      }, { merge: true });
-    } catch (e) { console.warn('No se pudo incrementar pedidosPendientes:', e); }
-
     // Reflejar el descuento en el stockMap local (agregado por raíz)
     const needLocal = cartStockNeedsByProduct();
     Object.keys(needLocal).forEach(id => {
@@ -1579,21 +1536,21 @@ async function placeOrder() {
     document.getElementById('studentGrade').value   = '';
     document.getElementById('studentSection').value = '';
     { const _up = document.getElementById('uniPhone'); if (_up) _up.value = ''; }
-    document.getElementById('generatedCode').textContent = code;
-    fillSuccessOrderSummary(items, {
+    document.getElementById('generatedCode').textContent = codeFinal;
+    fillSuccessOrderSummary(itemsFinal, {
       extraPines,
       shipCost,
       esDomicilio,
       credits: creditsAmt,
-      discountAmt: discFields.discountPct ? +(rawTotal * discFields.discountPct / 100).toFixed(2) : 0,
+      discountAmt: discFields.discountPct ? +(rawTotalUse * discFields.discountPct / 100).toFixed(2) : 0,
       discountPct: discFields.discountPct || 0,
-      displayTotal: totalConEnvio
+      displayTotal: totalConEnvioUse
     });
 
     // ─── GENERAR QR (con el diseño publicado en GeneraQR; cae a QR clásico si falla) ───
     const qrContainer = document.getElementById('qr-pedido');
     qrContainer.innerHTML = '';
-    const urlQR = `https://picosv.com/?pedido=${docRef.id}`;
+    const urlQR = `https://picosv.com/?pedido=${orderId}`;
     if (typeof QrDesignAPI !== 'undefined') {
       QrDesignAPI.renderStyledQr(qrContainer, urlQR, { size: 140 });
     } else {
@@ -1617,7 +1574,7 @@ async function placeOrder() {
     if (metodoPago === 'tarjeta') {
       btn.textContent = 'Redirigiendo al pago...';
       try {
-        const w = await startWompiCheckout(docRef.id);
+        const w = await startWompiCheckout(orderId);
         if (w && w.fullyCoveredByCredits) {
           openModal('successModal');
         } else {
