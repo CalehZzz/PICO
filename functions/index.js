@@ -1345,6 +1345,290 @@ exports.solicitarPatrocinioCreditos = functions.https.onCall(async (data) => {
 });
 
 // ════════════════════════════════════════════════════════════════
+//  crearPedido (callable)
+//  Crea el pedido y descuenta productos.stock con Admin SDK.
+//  El cliente ya no puede escribir "stock" tras la unificación Central
+//  si las reglas de Firestore solo permiten stockCdb/stockExsal →
+//  eso devolvía "Missing or insufficient permissions" al confirmar.
+// ════════════════════════════════════════════════════════════════
+function genOrderCodeServer() {
+  const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = 'EL-';
+  for (let i = 0; i < 4; i++) s += c[Math.floor(Math.random() * c.length)];
+  return s;
+}
+
+function readStockServer(data) {
+  if (!data) return 0;
+  if (data.stock === undefined || data.stock === null || data.stock === '') return 0;
+  const n = Number(data.stock);
+  return isNaN(n) ? 0 : n;
+}
+
+function freezeNumServer(v) {
+  if (typeof v === 'number' && isFinite(v)) return v;
+  if (typeof v === 'string' && String(v).trim() !== '') {
+    const n = Number(v);
+    if (isFinite(n)) return n;
+  }
+  return 0;
+}
+
+exports.crearPedido = functions.https.onCall(async (data, context) => {
+  if (!context.auth) {
+    throw new functions.https.HttpsError('unauthenticated', 'Debes iniciar sesión.');
+  }
+  const uid = context.auth.uid;
+  const email = String(context.auth.token.email || '').trim().toLowerCase() || null;
+
+  const payload = data && typeof data === 'object' ? data : {};
+  const name = String(payload.name || '').trim();
+  if (!name) {
+    throw new functions.https.HttpsError('invalid-argument', 'Falta el nombre.');
+  }
+
+  const metodoPago = String(payload.metodoPago || '');
+  if (metodoPago !== 'tarjeta' && metodoPago !== 'efectivo') {
+    throw new functions.https.HttpsError('invalid-argument', 'Método de pago inválido.');
+  }
+
+  let sucursal = String(payload.sucursal || '');
+  if (sucursal === 'cdb') sucursal = 'domicilio';
+  if (sucursal === 'exsal') {
+    throw new functions.https.HttpsError('failed-precondition', 'EXSAL no está disponible.');
+  }
+  if (sucursal !== 'domicilio' && sucursal !== 'udb') {
+    throw new functions.https.HttpsError('invalid-argument', 'Entrega inválida.');
+  }
+  const esDomicilio = sucursal === 'domicilio';
+
+  const rawItems = Array.isArray(payload.items) ? payload.items : [];
+  if (!rawItems.length) {
+    throw new functions.https.HttpsError('invalid-argument', 'El carrito está vacío.');
+  }
+
+  // Agregar necesidad de stock por producto raíz (colores comparten stock).
+  const needById = {};
+  for (const it of rawItems) {
+    const id = String((it && it.id) || '');
+    const qty = Math.max(0, parseInt(it && it.qty, 10) || 0);
+    if (!id || qty <= 0) {
+      throw new functions.https.HttpsError('invalid-argument', 'Hay un producto inválido en el carrito.');
+    }
+    needById[id] = (needById[id] || 0) + qty;
+  }
+  const productIds = Object.keys(needById);
+
+  const disc = payload.discount && typeof payload.discount === 'object' ? payload.discount : {};
+  const orderPct = Math.max(0, Math.min(100, Number(disc.discountPct) || 0));
+
+  const code = String(payload.code || '').trim() || genOrderCodeServer();
+  const grade = String(payload.grade || '');
+  const section = String(payload.section || '');
+  const uniPhone = payload.uniTelefono ? String(payload.uniTelefono).trim() : null;
+  const cdbPhone = payload.cdbTelefono ? String(payload.cdbTelefono).trim() : null;
+  const visitaInstitucion = payload.visitaInstitucion ? String(payload.visitaInstitucion).trim() : null;
+  const envioIn = (esDomicilio && payload.envio && typeof payload.envio === 'object') ? payload.envio : null;
+  const creditsRequested = Math.max(0, round2(Number(payload.creditsRequested) || 0));
+
+  if (esDomicilio) {
+    if (!envioIn || !envioIn.telefono || !envioIn.departamento || !envioIn.municipio || !envioIn.direccion || !envioIn.referencia) {
+      throw new functions.https.HttpsError('invalid-argument', 'Completa los datos de envío.');
+    }
+    const lat = Number(envioIn.lat);
+    const lng = Number(envioIn.lng);
+    if (!isFinite(lat) || !isFinite(lng)) {
+      throw new functions.https.HttpsError('invalid-argument', 'Marcá tu ubicación en el mapa.');
+    }
+  }
+
+  const orderRef = db.collection('pedidos').doc();
+
+  let failCode = null;
+  let failMsg = null;
+  let result = null;
+
+  await db.runTransaction(async (tx) => {
+    const snaps = [];
+    for (const id of productIds) {
+      snaps.push(await tx.get(db.collection('productos').doc(id)));
+    }
+
+    const prodById = {};
+    for (let i = 0; i < productIds.length; i++) {
+      const snap = snaps[i];
+      const id = productIds[i];
+      if (!snap.exists) {
+        failCode = 'failed-precondition';
+        failMsg = 'Un producto del carrito ya no existe.';
+        return;
+      }
+      const pdata = snap.data() || {};
+      const have = readStockServer(pdata);
+      const need = needById[id] || 0;
+      if (have < need) {
+        failCode = 'failed-precondition';
+        failMsg = 'STOCK_INSUFICIENTE:: No hay stock suficiente de "' +
+          (pdata.name || 'un producto') + '" (disponible: ' + have + ', solicitado: ' + need + ')';
+        return;
+      }
+      prodById[id] = pdata;
+    }
+
+    // Congelar precios/costos/pines desde el inventario (autoritativo).
+    const items = [];
+    let rawTotal = 0;
+    let extraPines = 0;
+    for (const it of rawItems) {
+      const id = String(it.id);
+      const pdata = prodById[id] || {};
+      const qty = Math.max(1, parseInt(it.qty, 10) || 0);
+      const listPrice = freezeNumServer(pdata.price);
+      // Ofertas por producto en la tienda van con PRODUCT_DISCOUNTS_LIVE.
+      // Aquí no se reaplica descuentoPct: se acepta el price del cliente si es
+      // razonable (<= listPrice); si no, se usa el precio de inventario.
+      const prodPctRaw = (typeof pdata.descuentoPct === 'number' && pdata.descuentoPct > 0)
+        ? pdata.descuentoPct : 0;
+      let unit = freezeNumServer(it.price);
+      if (!(unit >= 0) || unit > listPrice + 0.001) unit = listPrice;
+      const prodPct = (prodPctRaw > 0 && unit < listPrice - 0.001) ? prodPctRaw : null;
+      const pin = linePinState(it, pdata, qty);
+      extraPines += pin.extraPines;
+      rawTotal += unit * qty;
+      const line = {
+        id,
+        name: pdata.name || String(it.name || ''),
+        qty,
+        price: round2(unit),
+        listPrice: round2(listPrice),
+        productDiscPct: prodPct,
+        cost: freezeNumServer(pdata.cost),
+        tienePines: pin.tienePines,
+        pinesSoldados: pin.pinesSoldados,
+        soldarPines: pin.soldarPines,
+        extraPines: pin.extraPines
+      };
+      if (it.colorId) {
+        line.colorId = String(it.colorId);
+        line.colorLabel = String(it.colorLabel || '');
+        line.color = String(it.color || '');
+      }
+      items.push(line);
+    }
+    rawTotal = round2(rawTotal);
+    extraPines = round2(extraPines);
+
+    const productsNet = orderPct > 0 ? round2(rawTotal * (1 - orderPct / 100)) : rawTotal;
+    const chargeBase = round2(productsNet + extraPines);
+    const creditsAmt = (!orderPct && creditsRequested > 0) ? Math.min(creditsRequested, chargeBase) : 0;
+    const payableProducts = round2(Math.max(0, chargeBase - creditsAmt));
+    const shipCost = esDomicilio ? getShippingCostServer(productsNet) : 0;
+    const totalConEnvio = round2(payableProducts + shipCost);
+
+    let envio = null;
+    if (esDomicilio && envioIn) {
+      const lat = Number(envioIn.lat);
+      const lng = Number(envioIn.lng);
+      envio = {
+        nombre: name,
+        telefono: String(envioIn.telefono || '').trim(),
+        telefono2: String(envioIn.telefono2 || '').trim(),
+        departamento: String(envioIn.departamento || ''),
+        municipio: String(envioIn.municipio || '').trim(),
+        direccion: String(envioIn.direccion || '').trim(),
+        referencia: String(envioIn.referencia || '').trim(),
+        indicaciones: String(envioIn.indicaciones || '').trim(),
+        lat, lng,
+        mapsUrl: String(envioIn.mapsUrl || ('https://www.google.com/maps?q=' + lat + ',' + lng))
+      };
+    }
+
+    for (const id of productIds) {
+      tx.update(db.collection('productos').doc(id), {
+        stock: admin.firestore.FieldValue.increment(-(needById[id] || 0)),
+        updatedAt: Date.now()
+      });
+    }
+
+    const orderDoc = {
+      code, name, grade, section, items,
+      total: rawTotal,
+      extraPines,
+      totalConDescuento: orderPct > 0 ? round2(productsNet + extraPines) : null,
+      discountId: disc.discountId || null,
+      discountName: disc.discountName || null,
+      discountPct: orderPct > 0 ? orderPct : null,
+      discountCode: disc.discountCode || null,
+      discountCodeId: disc.discountCodeId || null,
+      stampCardCode: disc.stampCardCode || null,
+      discountSource: disc.discountSource || null,
+      descuentoConsumido: false,
+      stampApplied: false,
+      sucursal,
+      tipoEntrega: esDomicilio ? 'domicilio' : 'pickup',
+      uniTelefono: uniPhone,
+      cdbTelefono: cdbPhone,
+      visitaInstitucion: visitaInstitucion || null,
+      envio,
+      envioCosto: shipCost,
+      costoEnvioReal: null,
+      totalConEnvio,
+      payableAfterCredits: payableProducts,
+      creditsRequested: creditsAmt > 0 ? creditsAmt : null,
+      metodoPago,
+      paymentStatus: metodoPago === 'tarjeta' ? 'pending' : 'efectivo',
+      comisionWompi: null,
+      statsRecorded: false,
+      ingresoEnvioRegistrado: false,
+      costoEnvioRegistrado: false,
+      trackingId: null,
+      trackingUrl: null,
+      confirmedAt: null,
+      status: 'pending',
+      stockDeducted: true,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      deliveredAt: null,
+      userId: uid,
+      email
+    };
+
+    tx.set(orderRef, orderDoc);
+    tx.set(db.collection('estadisticas').doc(STAT_DOC_CENTRAL), {
+      pedidosPendientes: admin.firestore.FieldValue.increment(1)
+    }, { merge: true });
+
+    result = {
+      orderId: orderRef.id,
+      code,
+      extraPines,
+      shipCost,
+      esDomicilio,
+      creditsRequested: creditsAmt,
+      totalConDescuento: orderDoc.totalConDescuento,
+      totalConEnvio,
+      payableProducts,
+      rawTotal,
+      items,
+      discountPct: orderPct > 0 ? orderPct : 0,
+      discountName: orderDoc.discountName,
+      discountId: orderDoc.discountId,
+      discountCode: orderDoc.discountCode,
+      discountCodeId: orderDoc.discountCodeId,
+      stampCardCode: orderDoc.stampCardCode,
+      discountSource: orderDoc.discountSource
+    };
+  });
+
+  if (failCode) {
+    throw new functions.https.HttpsError(failCode, failMsg || 'No se pudo crear el pedido.');
+  }
+  if (!result) {
+    throw new functions.https.HttpsError('internal', 'No se pudo crear el pedido.');
+  }
+  return result;
+});
+
+// ════════════════════════════════════════════════════════════════
 //  Créditos: aplicar a un pedido (auth). 1 crédito = $1.
 // ════════════════════════════════════════════════════════════════
 exports.aplicarCreditosAPedido = functions.https.onCall(async (data, context) => {
