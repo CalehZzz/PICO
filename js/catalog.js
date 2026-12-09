@@ -947,6 +947,10 @@ function _fillProductDetailModal(p, g, opts) {
     `<div class="add-zone pd-add" id="addZoneModal_${p.id}">${renderAddZoneHTML(p.id, modalNoStock, modalColorId)}</div>`;
 
   openModal('productDetailModal');
+  // Deep link / SEO: misma SPA, sin recargar al cambiar de producto.
+  if (typeof setProductSeoUrl === 'function' && !_picoSeoOpening) {
+    setProductSeoUrl(p);
+  }
 }
 
 // ── Edición de descripción por el ADMIN (en línea, dentro del modal) ──
