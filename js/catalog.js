@@ -510,57 +510,116 @@ function selectProductGalleryImg(index) {
   document.querySelectorAll('#productDetailBody .pd-thumb').forEach((el, idx) => {
     el.classList.toggle('is-active', idx === i);
   });
-  _bindProductDetailZoom();
 }
 
-// ── Zoom de foto del detalle: medium-zoom (librería estándar) ──
-let _pdZoom = null;
-let _pdZoomLoading = null;
+// ── Zoom de foto del detalle: PhotoSwipe (pinch + rueda cuando ya está abierta) ──
+let _pdPswpLoading = null;
+let _pdPswpInstance = null;
 
-function _ensureMediumZoom() {
-  if (_pdZoom) return Promise.resolve(_pdZoom);
-  if (_pdZoomLoading) return _pdZoomLoading;
-  _pdZoomLoading = new Promise((resolve, reject) => {
-    const boot = () => {
-      try {
-        _pdZoom = mediumZoom({
-          background: 'rgba(10, 14, 22, 0.92)',
-          margin: 20,
-          scrollOffset: 40
-        });
-        resolve(_pdZoom);
-      } catch (err) {
-        reject(err);
-      }
-    };
-    if (typeof mediumZoom === 'function') {
-      boot();
-      return;
-    }
-    const existing = document.querySelector('script[data-medium-zoom]');
+function _loadCssOnce(href, marker) {
+  if (document.querySelector(`link[${marker}]`)) return;
+  const l = document.createElement('link');
+  l.rel = 'stylesheet';
+  l.href = href;
+  l.setAttribute(marker, '1');
+  document.head.appendChild(l);
+}
+
+function _loadScriptOnce(src, marker) {
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[${marker}]`);
     if (existing) {
-      existing.addEventListener('load', boot, { once: true });
-      existing.addEventListener('error', () => reject(new Error('medium-zoom failed')), { once: true });
+      if (typeof PhotoSwipe === 'function') {
+        resolve();
+        return;
+      }
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error('No se pudo cargar ' + src)), { once: true });
       return;
     }
     const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/medium-zoom@1.1.2/dist/medium-zoom.min.js';
+    s.src = src;
     s.async = true;
-    s.dataset.mediumZoom = '1';
-    s.onload = boot;
-    s.onerror = () => reject(new Error('medium-zoom CDN error'));
+    s.setAttribute(marker, '1');
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('No se pudo cargar ' + src));
     document.head.appendChild(s);
-  }).finally(() => { _pdZoomLoading = null; });
-  return _pdZoomLoading;
+  });
 }
 
-function _bindProductDetailZoom() {
+function _ensurePhotoSwipe() {
+  if (typeof PhotoSwipe === 'function') return Promise.resolve();
+  if (_pdPswpLoading) return _pdPswpLoading;
+  _loadCssOnce(
+    'https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.css',
+    'data-photoswipe-css'
+  );
+  _pdPswpLoading = _loadScriptOnce(
+    'https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/umd/photoswipe.umd.min.js',
+    'data-photoswipe'
+  ).then(() => {
+    if (typeof PhotoSwipe !== 'function') throw new Error('PhotoSwipe no disponible');
+  }).finally(() => { _pdPswpLoading = null; });
+  return _pdPswpLoading;
+}
+
+function _pswpItemFromUrl(src, alt) {
+  return new Promise((resolve) => {
+    const probe = new Image();
+    probe.onload = () => resolve({
+      src,
+      width: probe.naturalWidth || 1600,
+      height: probe.naturalHeight || 1200,
+      alt: alt || ''
+    });
+    probe.onerror = () => resolve({ src, width: 1600, height: 1200, alt: alt || '' });
+    probe.src = src;
+  });
+}
+
+function _pdCurrentGalleryIndex() {
   const img = document.querySelector('#productDetailBody .pd-img img.pd-img-zoomable');
-  if (!img || !img.getAttribute('src')) return;
-  _ensureMediumZoom().then((zoom) => {
-    try { zoom.detach(); } catch (_) {}
-    zoom.attach(img);
-  }).catch((err) => console.warn('Zoom de producto:', err));
+  const src = img && (img.currentSrc || img.getAttribute('src') || '');
+  if (!src || !_pdGalleryUrls.length) return 0;
+  const exact = _pdGalleryUrls.findIndex((u) => u === src);
+  if (exact >= 0) return exact;
+  const loose = _pdGalleryUrls.findIndex((u) => src.endsWith(u) || u.endsWith(src) || src.includes(u));
+  return loose >= 0 ? loose : 0;
+}
+
+/** Abre la foto a pantalla completa; pinch / rueda para acercar más. */
+function openProductImageLightbox(startIndex) {
+  const img = document.querySelector('#productDetailBody .pd-img img.pd-img-zoomable');
+  const urls = (_pdGalleryUrls && _pdGalleryUrls.length)
+    ? _pdGalleryUrls.slice()
+    : (img && img.getAttribute('src') ? [img.getAttribute('src')] : []);
+  if (!urls.length) return;
+
+  let idx = (typeof startIndex === 'number' && isFinite(startIndex))
+    ? startIndex
+    : _pdCurrentGalleryIndex();
+  if (idx < 0 || idx >= urls.length) idx = 0;
+  const alt = (img && img.getAttribute('alt')) || '';
+
+  _ensurePhotoSwipe()
+    .then(() => Promise.all(urls.map((url) => _pswpItemFromUrl(url, alt))))
+    .then((dataSource) => {
+      try { if (_pdPswpInstance) _pdPswpInstance.destroy(); } catch (_) {}
+      _pdPswpInstance = new PhotoSwipe({
+        dataSource,
+        index: idx,
+        showHideAnimationType: 'fade',
+        bgOpacity: 0.94,
+        wheelToZoom: true,
+        initialZoomLevel: 'fit',
+        secondaryZoomLevel: 2.5,
+        maxZoomLevel: 5,
+        padding: { top: 16, bottom: 16, left: 16, right: 16 }
+      });
+      _pdPswpInstance.on('destroy', () => { _pdPswpInstance = null; });
+      _pdPswpInstance.init();
+    })
+    .catch((err) => console.warn('Zoom de producto:', err));
 }
 
 let _pdColorProductId = null;  // producto raíz con groupColors
@@ -927,9 +986,9 @@ function _fillProductDetailModal(p, g, opts) {
   if (overlay) overlay.classList.toggle('pd-sale-overlay', pct > 0);
 
   // Escala imageScale aplica a la VISTA PREVIA del catálogo (tarjeta), no al modal.
-  // Click en la foto del detalle → medium-zoom (librería).
+  // Click → PhotoSwipe (pinch / rueda para acercar más cuando ya está abierta).
   const imgHtml = displayImg
-    ? `<img class="pd-img-zoomable" data-zoomable src="${_pdEsc(displayImg)}" alt="${_pdEsc(displayName)}" width="480" height="280" decoding="async" fetchpriority="high" title="Ver más grande" onerror="this.style.display='none';this.parentNode.innerHTML='${_pdEsc(p.e || '')}'">`
+    ? `<img class="pd-img-zoomable" src="${_pdEsc(displayImg)}" alt="${_pdEsc(displayName)}" width="480" height="280" decoding="async" fetchpriority="high" title="Ver más grande" role="button" tabindex="0" onclick="openProductImageLightbox()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductImageLightbox()}" onerror="this.style.display='none';this.parentNode.innerHTML='${_pdEsc(p.e || '')}'">`
     : _pdEsc(p.e || '');
 
   // Miniaturas solo si hay fotos extra (galería > 1).
@@ -1000,7 +1059,6 @@ function _fillProductDetailModal(p, g, opts) {
     `<div class="add-zone pd-add" id="addZoneModal_${p.id}">${renderAddZoneHTML(p.id, modalNoStock, modalColorId)}</div>`;
 
   openModal('productDetailModal');
-  _bindProductDetailZoom();
   // Deep link / SEO: misma SPA, sin recargar al cambiar de producto.
   if (typeof setProductSeoUrl === 'function' && !_picoSeoOpening) {
     setProductSeoUrl(p);
