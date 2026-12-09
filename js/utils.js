@@ -64,8 +64,15 @@ window.addEventListener('resize', () => {
 //   • Si YA estamos en la página principal (catálogo) → recarga la página.
 //   • Si estamos en cualquier otra página → redirige a la principal.
 function goHomeFromLogo() {
-  const enPrincipal = normPath(location.pathname) === normPath(PAGE_URLS.catalog);
+  // / y /p/slug/ son la misma SPA del catálogo
+  const enPrincipal = typeof isCatalogSpaPath === 'function'
+    ? isCatalogSpaPath(location.pathname)
+    : (normPath(location.pathname) === normPath(PAGE_URLS.catalog));
   if (enPrincipal) {
+    if (typeof isProductSeoPath === 'function' && isProductSeoPath(location.pathname)) {
+      location.href = PAGE_URLS.catalog;
+      return;
+    }
     location.reload();                 // ya en la principal → refrescar
   } else {
     location.href = PAGE_URLS.catalog; // otra página → ir a la principal
@@ -118,11 +125,15 @@ function openModal(id) {
   document.body.style.touchAction = 'none';
 }
 function closeModal(id) {
-  document.getElementById(id).classList.remove('open');
+  const el = document.getElementById(id);
+  if (el) el.classList.remove('open');
   const anyOpen = document.querySelector('.moverlay.open');
   if (!anyOpen) {
     document.body.style.overflow = '';
     document.body.style.touchAction = '';
+  }
+  if (id === 'productDetailModal' && typeof onProductDetailClosed === 'function') {
+    onProductDetailClosed();
   }
 }
 

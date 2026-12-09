@@ -1,0 +1,41 @@
+name: Generate product SEO pages
+
+on:
+  schedule:
+    # 1 vez al día (UTC 12:15 ≈ 06:15 El Salvador)
+    - cron: '15 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: generate-product-pages
+  cancel-in-progress: true
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Generate /p/* pages + sitemap
+        run: node scripts/generate-product-pages.mjs
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add p sitemap.xml
+          if git diff --cached --quiet; then
+            echo "Sin cambios de SEO"
+            exit 0
+          fi
+          git commit -m "chore: regenerar páginas SEO de productos"
+          git push

@@ -122,6 +122,7 @@ function applyRawProducts(rawProducts, opts) {
       gridEl.style.display = '';
     }
     if (typeof updateCartUI === 'function') updateCartUI();
+    if (typeof tryOpenProductFromUrl === 'function') tryOpenProductFromUrl();
     return;
   }
   _lastAppliedProductsSig = sig;
@@ -218,6 +219,7 @@ function applyRawProducts(rawProducts, opts) {
   if (typeof renderProducts === 'function') renderProducts(keepPage ? { keepPage: true } : undefined);
   if (typeof updateCartUI === 'function') updateCartUI();
   _prefetchVisibleProductImages();
+  if (typeof tryOpenProductFromUrl === 'function') tryOpenProductFromUrl();
 }
 
 /** Decode async de fotos ya visibles (sin duplicar descarga; 0 lecturas Firestore). */

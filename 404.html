@@ -12,6 +12,12 @@
     location.replace('/tarjetas/?c=' + encodeURIComponent(m[1]));
     return;
   }
+  // /p/slug sin HTML generado aún → misma SPA con ?p=slug (abre el modal)
+  var p = path.match(/^\/p\/([^\/]+)\/?$/i);
+  if (p && p[1] && p[1].toLowerCase() !== 'index.html') {
+    location.replace('/?p=' + encodeURIComponent(p[1]));
+    return;
+  }
   location.replace('/');
 })();
 </script>
