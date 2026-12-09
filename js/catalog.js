@@ -510,218 +510,57 @@ function selectProductGalleryImg(index) {
   document.querySelectorAll('#productDetailBody .pd-thumb').forEach((el, idx) => {
     el.classList.toggle('is-active', idx === i);
   });
+  _bindProductDetailZoom();
 }
 
-// ── Lightbox / zoom (solo desde el detalle del producto) ──
-let _imgZoom = {
-  scale: 1, x: 0, y: 0,
-  dragging: false, moved: false, lastX: 0, lastY: 0,
-  pointers: new Map(), pinchDist: 0, pinchScale: 1
-};
+// ── Zoom de foto del detalle: medium-zoom (librería estándar) ──
+let _pdZoom = null;
+let _pdZoomLoading = null;
 
-function _ensureImgZoomOverlay() {
-  let ov = document.getElementById('imgZoomOverlay');
-  if (ov) return ov;
-  ov = document.createElement('div');
-  ov.id = 'imgZoomOverlay';
-  ov.className = 'img-zoom-overlay';
-  ov.setAttribute('role', 'dialog');
-  ov.setAttribute('aria-modal', 'true');
-  ov.setAttribute('aria-label', 'Imagen ampliada');
-  ov.innerHTML =
-    '<button type="button" class="img-zoom-close" aria-label="Cerrar" onclick="closeProductImageZoom()">✕</button>' +
-    '<div class="img-zoom-stage" id="imgZoomStage">' +
-      '<div class="img-zoom-viewport" id="imgZoomViewport">' +
-        '<img id="imgZoomPhoto" alt="Producto ampliado" draggable="false">' +
-      '</div>' +
-    '</div>';
-  document.body.appendChild(ov);
-
-  // Cerrar SOLO al tocar el fondo oscuro (no el stage): si no, un click
-  // dentro de la foto cerraba el lightbox y el zoom nunca llegaba a correr.
-  ov.addEventListener('click', (e) => {
-    if (e.target === ov) closeProductImageZoom();
-  });
-
-  const stage = document.getElementById('imgZoomStage');
-
-  stage.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const factor = e.deltaY > 0 ? (1 / 1.15) : 1.15;
-    _imgZoomAt(e.clientX, e.clientY, _imgZoom.scale * factor);
-  }, { passive: false });
-
-  // Click: zoom in hacia el punto / zoom out. Ignorar el click sintético tras un drag.
-  stage.addEventListener('click', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (_imgZoom.moved) {
-      _imgZoom.moved = false;
-      return;
-    }
-    if (_imgZoom.scale > 1.05) _imgZoomReset();
-    else _imgZoomAt(e.clientX, e.clientY, 2.75);
-  });
-
-  stage.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    stage.setPointerCapture(e.pointerId);
-    _imgZoom.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    _imgZoom.moved = false;
-    if (_imgZoom.pointers.size === 1) {
-      _imgZoom.dragging = true;
-      _imgZoom.lastX = e.clientX;
-      _imgZoom.lastY = e.clientY;
-    } else if (_imgZoom.pointers.size === 2) {
-      const pts = Array.from(_imgZoom.pointers.values());
-      _imgZoom.pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
-      _imgZoom.pinchScale = _imgZoom.scale;
-      _imgZoom.dragging = false;
-    }
-  });
-
-  stage.addEventListener('pointermove', (e) => {
-    if (!_imgZoom.pointers.has(e.pointerId)) return;
-    _imgZoom.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-    if (_imgZoom.pointers.size >= 2) {
-      const pts = Array.from(_imgZoom.pointers.values());
-      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      if (_imgZoom.pinchDist > 0 && dist > 0) {
-        const midX = (pts[0].x + pts[1].x) / 2;
-        const midY = (pts[0].y + pts[1].y) / 2;
-        _imgZoomAt(midX, midY, _imgZoom.pinchScale * (dist / _imgZoom.pinchDist));
-        _imgZoom.moved = true;
+function _ensureMediumZoom() {
+  if (_pdZoom) return Promise.resolve(_pdZoom);
+  if (_pdZoomLoading) return _pdZoomLoading;
+  _pdZoomLoading = new Promise((resolve, reject) => {
+    const boot = () => {
+      try {
+        _pdZoom = mediumZoom({
+          background: 'rgba(10, 14, 22, 0.92)',
+          margin: 20,
+          scrollOffset: 40
+        });
+        resolve(_pdZoom);
+      } catch (err) {
+        reject(err);
       }
+    };
+    if (typeof mediumZoom === 'function') {
+      boot();
       return;
     }
-
-    if (!_imgZoom.dragging || _imgZoom.scale <= 1.01) return;
-    const dx = e.clientX - _imgZoom.lastX;
-    const dy = e.clientY - _imgZoom.lastY;
-    if (dx * dx + dy * dy < 4) return;
-    _imgZoom.lastX = e.clientX;
-    _imgZoom.lastY = e.clientY;
-    _imgZoom.x += dx;
-    _imgZoom.y += dy;
-    _imgZoom.moved = true;
-    _imgZoomClamp();
-    _imgZoomApply();
-  });
-
-  const endPointer = (e) => {
-    _imgZoom.pointers.delete(e.pointerId);
-    if (_imgZoom.pointers.size < 2) {
-      _imgZoom.pinchDist = 0;
-      _imgZoom.pinchScale = _imgZoom.scale;
+    const existing = document.querySelector('script[data-medium-zoom]');
+    if (existing) {
+      existing.addEventListener('load', boot, { once: true });
+      existing.addEventListener('error', () => reject(new Error('medium-zoom failed')), { once: true });
+      return;
     }
-    if (_imgZoom.pointers.size === 0) {
-      _imgZoom.dragging = false;
-    } else if (_imgZoom.pointers.size === 1) {
-      const only = _imgZoom.pointers.values().next().value;
-      _imgZoom.lastX = only.x;
-      _imgZoom.lastY = only.y;
-      _imgZoom.dragging = true;
-    }
-  };
-  stage.addEventListener('pointerup', endPointer);
-  stage.addEventListener('pointercancel', endPointer);
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && ov.classList.contains('open')) closeProductImageZoom();
-  });
-  return ov;
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/medium-zoom@1.1.2/dist/medium-zoom.min.js';
+    s.async = true;
+    s.dataset.mediumZoom = '1';
+    s.onload = boot;
+    s.onerror = () => reject(new Error('medium-zoom CDN error'));
+    document.head.appendChild(s);
+  }).finally(() => { _pdZoomLoading = null; });
+  return _pdZoomLoading;
 }
 
-function _imgZoomApply() {
-  const vp = document.getElementById('imgZoomViewport');
-  if (!vp) return;
-  vp.style.transform = `translate3d(${_imgZoom.x}px, ${_imgZoom.y}px) scale(${_imgZoom.scale})`;
-  const stage = document.getElementById('imgZoomStage');
-  if (stage) stage.classList.toggle('is-zoomed', _imgZoom.scale > 1.01);
-}
-
-function _imgZoomReset() {
-  _imgZoom.scale = 1;
-  _imgZoom.x = 0;
-  _imgZoom.y = 0;
-  _imgZoom.pinchScale = 1;
-  _imgZoomApply();
-}
-
-/** Zoom hacia un punto de pantalla (click / rueda / pellizco). */
-function _imgZoomAt(clientX, clientY, nextScale) {
-  const stage = document.getElementById('imgZoomStage');
-  if (!stage) return;
-  const prev = _imgZoom.scale || 1;
-  const scale = Math.min(5, Math.max(1, Number(nextScale) || 1));
-  if (Math.abs(scale - prev) < 0.001) return;
-
-  const rect = stage.getBoundingClientRect();
-  const ox = clientX - rect.left;
-  const oy = clientY - rect.top;
-  // transform-origin 0 0 + translate(x,y) scale(s):
-  // el punto bajo el cursor se mantiene fijo.
-  const ratio = scale / prev;
-  _imgZoom.x = ox - (ox - _imgZoom.x) * ratio;
-  _imgZoom.y = oy - (oy - _imgZoom.y) * ratio;
-  _imgZoom.scale = scale;
-
-  if (scale <= 1) {
-    _imgZoom.x = 0;
-    _imgZoom.y = 0;
-  } else {
-    _imgZoomClamp();
-  }
-  _imgZoomApply();
-}
-
-function _imgZoomClamp() {
-  const stage = document.getElementById('imgZoomStage');
-  if (!stage || _imgZoom.scale <= 1) {
-    _imgZoom.x = 0;
-    _imgZoom.y = 0;
-    return;
-  }
-  const sw = stage.clientWidth;
-  const sh = stage.clientHeight;
-  const s = _imgZoom.scale;
-  const pad = 0.15;
-  const minX = sw - s * sw - sw * pad;
-  const maxX = sw * pad;
-  const minY = sh - s * sh - sh * pad;
-  const maxY = sh * pad;
-  _imgZoom.x = Math.min(maxX, Math.max(minX, _imgZoom.x));
-  _imgZoom.y = Math.min(maxY, Math.max(minY, _imgZoom.y));
-}
-
-function openProductImageZoom(src) {
-  if (!src) return;
-  const ov = _ensureImgZoomOverlay();
-  const photo = document.getElementById('imgZoomPhoto');
-  const vp = document.getElementById('imgZoomViewport');
-  if (vp) vp.style.transform = '';
-  photo.src = src;
-  _imgZoom.pointers.clear();
-  _imgZoom.dragging = false;
-  _imgZoom.moved = false;
-  _imgZoom.pinchDist = 0;
-  _imgZoomReset();
-  ov.classList.add('open');
-  document.body.classList.add('img-zoom-open');
-}
-
-function closeProductImageZoom() {
-  const ov = document.getElementById('imgZoomOverlay');
-  if (!ov) return;
-  ov.classList.remove('open');
-  document.body.classList.remove('img-zoom-open');
-  _imgZoom.pointers.clear();
-  _imgZoom.dragging = false;
-  _imgZoom.moved = false;
-  _imgZoom.pinchDist = 0;
-  _imgZoomReset();
+function _bindProductDetailZoom() {
+  const img = document.querySelector('#productDetailBody .pd-img img.pd-img-zoomable');
+  if (!img || !img.getAttribute('src')) return;
+  _ensureMediumZoom().then((zoom) => {
+    try { zoom.detach(); } catch (_) {}
+    zoom.attach(img);
+  }).catch((err) => console.warn('Zoom de producto:', err));
 }
 
 let _pdColorProductId = null;  // producto raíz con groupColors
@@ -1088,9 +927,9 @@ function _fillProductDetailModal(p, g, opts) {
   if (overlay) overlay.classList.toggle('pd-sale-overlay', pct > 0);
 
   // Escala imageScale aplica a la VISTA PREVIA del catálogo (tarjeta), no al modal.
-  // Click en la foto del detalle → lightbox con zoom.
+  // Click en la foto del detalle → medium-zoom (librería).
   const imgHtml = displayImg
-    ? `<img class="pd-img-zoomable" src="${_pdEsc(displayImg)}" alt="${_pdEsc(displayName)}" width="480" height="280" decoding="async" fetchpriority="high" role="button" tabindex="0" title="Ver más grande" onclick="openProductImageZoom(this.src)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductImageZoom(this.src)}" onerror="this.style.display='none';this.parentNode.innerHTML='${_pdEsc(p.e || '')}'">`
+    ? `<img class="pd-img-zoomable" data-zoomable src="${_pdEsc(displayImg)}" alt="${_pdEsc(displayName)}" width="480" height="280" decoding="async" fetchpriority="high" title="Ver más grande" onerror="this.style.display='none';this.parentNode.innerHTML='${_pdEsc(p.e || '')}'">`
     : _pdEsc(p.e || '');
 
   // Miniaturas solo si hay fotos extra (galería > 1).
@@ -1161,6 +1000,7 @@ function _fillProductDetailModal(p, g, opts) {
     `<div class="add-zone pd-add" id="addZoneModal_${p.id}">${renderAddZoneHTML(p.id, modalNoStock, modalColorId)}</div>`;
 
   openModal('productDetailModal');
+  _bindProductDetailZoom();
   // Deep link / SEO: misma SPA, sin recargar al cambiar de producto.
   if (typeof setProductSeoUrl === 'function' && !_picoSeoOpening) {
     setProductSeoUrl(p);
