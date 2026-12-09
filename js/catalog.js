@@ -513,8 +513,12 @@ function selectProductGalleryImg(index) {
 }
 
 // ── Lightbox / zoom (solo desde el detalle del producto) ──
-// Escala desde el centro (sin anclar al cursor) para evitar que la foto “salte”.
-let _imgZoom = { scale: 1, x: 0, y: 0, dragging: false, lastX: 0, lastY: 0, pointers: new Map(), pinchDist: 0 };
+// Zoom hacia el punto (cursor / pellizco) con origin 0,0 + clamp, sin saltos.
+let _imgZoom = {
+  scale: 1, x: 0, y: 0,
+  dragging: false, moved: false, lastX: 0, lastY: 0,
+  pointers: new Map(), pinchDist: 0, pinchScale: 1
+};
 
 function _ensureImgZoomOverlay() {
   let ov = document.getElementById('imgZoomOverlay');
@@ -528,44 +532,51 @@ function _ensureImgZoomOverlay() {
   ov.innerHTML =
     '<button type="button" class="img-zoom-close" aria-label="Cerrar" onclick="closeProductImageZoom()">✕</button>' +
     '<div class="img-zoom-stage" id="imgZoomStage">' +
-      '<img id="imgZoomPhoto" alt="Producto ampliado" draggable="false">' +
+      '<div class="img-zoom-viewport" id="imgZoomViewport">' +
+        '<img id="imgZoomPhoto" alt="Producto ampliado" draggable="false">' +
+      '</div>' +
     '</div>' +
     '<div class="img-zoom-hint">Rueda o pellizca para zoom · arrastra para mover</div>';
   document.body.appendChild(ov);
 
   ov.addEventListener('click', (e) => {
+    // No cerrar si hubo drag/zoom; solo fondo vacío.
+    if (_imgZoom.moved) return;
     if (e.target === ov || e.target.id === 'imgZoomStage') closeProductImageZoom();
   });
 
   const stage = document.getElementById('imgZoomStage');
-  const photo = document.getElementById('imgZoomPhoto');
 
   stage.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const delta = e.deltaY > 0 ? -0.15 : 0.15;
-    _imgZoomSetScale(_imgZoom.scale + delta);
+    const factor = e.deltaY > 0 ? (1 / 1.12) : 1.12;
+    _imgZoomAt(e.clientX, e.clientY, _imgZoom.scale * factor);
   }, { passive: false });
 
   stage.addEventListener('dblclick', (e) => {
     e.preventDefault();
+    e.stopPropagation();
     if (_imgZoom.scale > 1.05) _imgZoomReset();
-    else _imgZoomSetScale(2.5);
+    else _imgZoomAt(e.clientX, e.clientY, 2.5);
   });
 
   stage.addEventListener('pointerdown', (e) => {
-    if (e.target !== photo && e.target !== stage) return;
+    if (e.target.closest && e.target.closest('.img-zoom-close')) return;
     stage.setPointerCapture(e.pointerId);
     _imgZoom.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    _imgZoom.moved = false;
     if (_imgZoom.pointers.size === 1) {
-      _imgZoom.dragging = _imgZoom.scale > 1.01;
+      _imgZoom.dragging = true;
       _imgZoom.lastX = e.clientX;
       _imgZoom.lastY = e.clientY;
     } else if (_imgZoom.pointers.size === 2) {
       const pts = Array.from(_imgZoom.pointers.values());
       _imgZoom.pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      _imgZoom.pinchScale = _imgZoom.scale;
       _imgZoom.dragging = false;
     }
   });
+
   stage.addEventListener('pointermove', (e) => {
     if (!_imgZoom.pointers.has(e.pointerId)) return;
     _imgZoom.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -573,30 +584,45 @@ function _ensureImgZoomOverlay() {
     if (_imgZoom.pointers.size >= 2) {
       const pts = Array.from(_imgZoom.pointers.values());
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      if (_imgZoom.pinchDist > 0 && dist > 0) {
-        _imgZoomSetScale(_imgZoom.scale * (dist / _imgZoom.pinchDist));
-        _imgZoom.pinchDist = dist;
+      if (_imgZoom.pinchDist > 8 && dist > 0) {
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2;
+        _imgZoomAt(midX, midY, _imgZoom.pinchScale * (dist / _imgZoom.pinchDist));
+        _imgZoom.moved = true;
       }
       return;
     }
-    if (!_imgZoom.dragging || _imgZoom.scale <= 1.01) return;
+
+    if (!_imgZoom.dragging) return;
     const dx = e.clientX - _imgZoom.lastX;
     const dy = e.clientY - _imgZoom.lastY;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    // Pan solo con zoom > 1; en 1x un tap no mueve.
+    if (_imgZoom.scale <= 1.01) return;
     _imgZoom.lastX = e.clientX;
     _imgZoom.lastY = e.clientY;
     _imgZoom.x += dx;
     _imgZoom.y += dy;
+    _imgZoom.moved = true;
+    _imgZoomClamp();
     _imgZoomApply();
   });
+
   const endPointer = (e) => {
     _imgZoom.pointers.delete(e.pointerId);
-    if (_imgZoom.pointers.size < 2) _imgZoom.pinchDist = 0;
-    if (_imgZoom.pointers.size === 0) _imgZoom.dragging = false;
-    else if (_imgZoom.pointers.size === 1) {
+    if (_imgZoom.pointers.size < 2) {
+      _imgZoom.pinchDist = 0;
+      _imgZoom.pinchScale = _imgZoom.scale;
+    }
+    if (_imgZoom.pointers.size === 0) {
+      _imgZoom.dragging = false;
+      // Liberar "moved" en el siguiente tick para que el click de cierre no se dispare.
+      setTimeout(() => { _imgZoom.moved = false; }, 0);
+    } else if (_imgZoom.pointers.size === 1) {
       const only = _imgZoom.pointers.values().next().value;
       _imgZoom.lastX = only.x;
       _imgZoom.lastY = only.y;
-      _imgZoom.dragging = _imgZoom.scale > 1.01;
+      _imgZoom.dragging = true;
     }
   };
   stage.addEventListener('pointerup', endPointer);
@@ -609,39 +635,81 @@ function _ensureImgZoomOverlay() {
 }
 
 function _imgZoomApply() {
-  const photo = document.getElementById('imgZoomPhoto');
-  if (!photo) return;
-  // translate3d + scale con origin en el centro: no recalcula ancla al cursor.
-  photo.style.transform = `translate3d(${_imgZoom.x}px, ${_imgZoom.y}px) scale(${_imgZoom.scale})`;
-  photo.classList.toggle('is-zoomed', _imgZoom.scale > 1.01);
+  const vp = document.getElementById('imgZoomViewport');
+  if (!vp) return;
+  // origin 0,0: translate + scale estables para zoom al punto.
+  vp.style.transform = `translate3d(${_imgZoom.x}px, ${_imgZoom.y}px) scale(${_imgZoom.scale})`;
+  vp.classList.toggle('is-zoomed', _imgZoom.scale > 1.01);
+  const stage = document.getElementById('imgZoomStage');
+  if (stage) stage.classList.toggle('is-zoomed', _imgZoom.scale > 1.01);
 }
 
 function _imgZoomReset() {
   _imgZoom.scale = 1;
   _imgZoom.x = 0;
   _imgZoom.y = 0;
+  _imgZoom.pinchScale = 1;
   _imgZoomApply();
 }
 
-function _imgZoomSetScale(next) {
-  const scale = Math.min(5, Math.max(1, +Number(next).toFixed(3)));
-  if (Math.abs(scale - _imgZoom.scale) < 0.001) return;
+/** Zoom hacia un punto de pantalla (cursor / centro del pellizco). */
+function _imgZoomAt(clientX, clientY, nextScale) {
+  const stage = document.getElementById('imgZoomStage');
+  if (!stage) return;
+  const prev = _imgZoom.scale;
+  const scale = Math.min(5, Math.max(1, +Number(nextScale).toFixed(4)));
+  if (Math.abs(scale - prev) < 0.0005) return;
+
+  const rect = stage.getBoundingClientRect();
+  const ox = clientX - rect.left;
+  const oy = clientY - rect.top;
+  // Con transform-origin: 0 0 y matrix translate(x,y) scale(s):
+  // punto fijo bajo el cursor ⇒ newX = ox - (ox - x) * (new/old)
+  const ratio = scale / prev;
+  _imgZoom.x = ox - (ox - _imgZoom.x) * ratio;
+  _imgZoom.y = oy - (oy - _imgZoom.y) * ratio;
   _imgZoom.scale = scale;
+
   if (scale <= 1) {
     _imgZoom.x = 0;
     _imgZoom.y = 0;
+  } else {
+    _imgZoomClamp();
   }
   _imgZoomApply();
+}
+
+/** Evita que la imagen se vaya completamente fuera del stage. */
+function _imgZoomClamp() {
+  const stage = document.getElementById('imgZoomStage');
+  if (!stage || _imgZoom.scale <= 1) {
+    _imgZoom.x = 0;
+    _imgZoom.y = 0;
+    return;
+  }
+  const sw = stage.clientWidth;
+  const sh = stage.clientHeight;
+  const s = _imgZoom.scale;
+  // El viewport mide sw×sh; escalado ocupa s*sw × s*sh.
+  // Dejamos al menos ~20% del área visible anclado al stage.
+  const minX = sw - s * sw - sw * 0.2;
+  const maxX = sw * 0.2;
+  const minY = sh - s * sh - sh * 0.2;
+  const maxY = sh * 0.2;
+  _imgZoom.x = Math.min(maxX, Math.max(minX, _imgZoom.x));
+  _imgZoom.y = Math.min(maxY, Math.max(minY, _imgZoom.y));
 }
 
 function openProductImageZoom(src) {
   if (!src) return;
   const ov = _ensureImgZoomOverlay();
   const photo = document.getElementById('imgZoomPhoto');
-  photo.removeAttribute('style');
+  const vp = document.getElementById('imgZoomViewport');
+  if (vp) vp.removeAttribute('style');
   photo.src = src;
   _imgZoom.pointers.clear();
   _imgZoom.dragging = false;
+  _imgZoom.moved = false;
   _imgZoom.pinchDist = 0;
   _imgZoomReset();
   ov.classList.add('open');
@@ -655,6 +723,7 @@ function closeProductImageZoom() {
   document.body.classList.remove('img-zoom-open');
   _imgZoom.pointers.clear();
   _imgZoom.dragging = false;
+  _imgZoom.moved = false;
   _imgZoom.pinchDist = 0;
   _imgZoomReset();
 }
