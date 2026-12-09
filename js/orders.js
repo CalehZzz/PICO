@@ -392,12 +392,66 @@ async function customerCancelOrder(firestoreId, code, btn) {
       cancelledBy: currentUser?.uid || 'customer',
       stockDeducted: false
     });
-    // Ajustar contadores de pedidos en estadísticas (el cliente solo cancela pendientes)
+    // Reintegrar lo marcado en estadísticas (contadores + venta ya registrada al pagar).
     {
       const statUpdate = { 'pedidosCancelados': firebase.firestore.FieldValue.increment(1) };
-      if (orderData.status === 'pending') {
+      if (orderData.status === 'pending' || orderData.status === 'confirmado') {
         statUpdate['pedidosPendientes'] = firebase.firestore.FieldValue.increment(-1);
       }
+
+      let decCostos = 0, decCostosPedidos = 0;
+
+      // Pedido pagado con tarjeta: la venta ya entró a estadísticas → revertirla.
+      if (orderData.statsRecorded === true && items.length) {
+        const discFactor = orderData.discountPct ? ((100 - orderData.discountPct) / 100) : 1;
+        let totalUnidades = 0, productCost = 0, priceTotal = 0;
+        for (const item of items) {
+          const qty = item.qty || 1;
+          const unitCost  = typeof item.cost  === 'number' ? item.cost  : 0;
+          const unitPrice = typeof item.price === 'number' ? item.price : 0;
+          productCost += unitCost * qty;
+          priceTotal  += unitPrice * qty;
+          totalUnidades += qty;
+        }
+        const extraPinsCancel = +Math.max(0, Number(orderData.extraPines) || 0).toFixed(2);
+        const totalEfectivo = typeof orderData.totalConDescuento === 'number'
+          ? orderData.totalConDescuento
+          : +((priceTotal * discFactor) + extraPinsCancel).toFixed(2);
+        const comision = typeof orderData.comisionWompi === 'number' ? orderData.comisionWompi : 0;
+        const envioCobrado = (orderData.ingresoEnvioRegistrado === true)
+          ? (typeof orderData.envioCosto === 'number' ? orderData.envioCosto : 0) : 0;
+
+        statUpdate['ventas']            = firebase.firestore.FieldValue.increment(-(+((totalEfectivo + envioCobrado)).toFixed(2)));
+        statUpdate['unidades vendidas'] = firebase.firestore.FieldValue.increment(-totalUnidades);
+        statUpdate['numero de ventas']  = firebase.firestore.FieldValue.increment(-1);
+        statUpdate['ingresosPedidos']   = firebase.firestore.FieldValue.increment(-(+((totalEfectivo + envioCobrado)).toFixed(2)));
+        if (comision > 0) {
+          statUpdate['comisionesWompi'] = firebase.firestore.FieldValue.increment(-comision);
+        }
+        decCostosPedidos += productCost + comision;
+        if (envioCobrado > 0) {
+          statUpdate['ingresosEnvio'] = firebase.firestore.FieldValue.increment(-(+envioCobrado.toFixed(2)));
+        }
+        try {
+          const ventasSnap = await db.collection('ventas').where('fromOrder', '==', firestoreId).get();
+          ventasSnap.forEach(d => batch.delete(d.ref));
+        } catch (e) { console.warn('No se pudieron borrar las ventas del pedido al cancelar:', e); }
+      }
+
+      if (orderData.costoEnvioRegistrado === true) {
+        const envioReal = typeof orderData.costoEnvioReal === 'number' ? orderData.costoEnvioReal : 0;
+        if (envioReal > 0) {
+          decCostosPedidos += envioReal;
+          statUpdate['costosEnvio'] = firebase.firestore.FieldValue.increment(-(+envioReal.toFixed(2)));
+        }
+      }
+
+      if (decCostos > 0)        statUpdate['costos']        = firebase.firestore.FieldValue.increment(-(+decCostos.toFixed(2)));
+      if (decCostosPedidos > 0) statUpdate['costosPedidos'] = firebase.firestore.FieldValue.increment(-(+decCostosPedidos.toFixed(2)));
+      if (orderData.statsRecorded === true && (Number(orderData.creditsUsed) || 0) > 0) {
+        statUpdate['ventasCreditos'] = firebase.firestore.FieldValue.increment(-(+Number(orderData.creditsUsed).toFixed(2)));
+      }
+
       batch.set(db.collection('estadisticas').doc(STAT_DOC_CENTRAL), statUpdate, { merge: true });
     }
     // Reintegrar unidades al campo "stock" (Central). No se escribe stockCdb ni stockExsal.
@@ -407,6 +461,11 @@ async function customerCancelOrder(firestoreId, code, btn) {
       }
     }
     await batch.commit();
+    // Restaurar créditos PICO si el pedido los usó
+    try {
+      const fn = firebase.functions().httpsCallable('restaurarCreditosPedido');
+      await fn({ orderId: firestoreId });
+    } catch (e) { console.warn('No se pudieron restaurar créditos:', e); }
     // El caché eterno se conserva; la próxima carga releerá solo lo cambiado.
     // Restaurar stock visual local
     if (orderData.stockDeducted) {
