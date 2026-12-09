@@ -364,10 +364,13 @@ function _renderProductCard(p, i) {
   const cardScale = (typeof normalizeImageScale === 'function')
     ? normalizeImageScale(p.imageScale)
     : 100;
+  const imgClick = coverImg
+    ? `openProductImageZoom('${_pdEsc(coverImg).replace(/'/g, "\\'")}')`
+    : `openProductDetail('${p.id}')`;
   const card =
     `<article class="pcard${pct > 0 ? ' pcard-sale' : ''}" data-pid="${_pdEsc(p.id)}">` +
-      `<div class="pimg pimg-clickable" onclick="openProductDetail('${p.id}')">` +
-        `${coverImg ? `<img class="pimg-photo" src="${_pdEsc(coverImg)}" alt="${_pdEsc(p.name)}" width="400" height="300" loading="${i < 2 ? 'eager' : 'lazy'}" decoding="async" fetchpriority="${i < 2 ? 'high' : 'low'}" style="--pimg-scale:${cardScale}%" onerror="this.style.display='none'">` : ''}` +
+      `<div class="pimg pimg-clickable" onclick="${imgClick}" title="${coverImg ? 'Ver imagen más grande' : ''}">` +
+        `${coverImg ? `<img class="pimg-photo pimg-zoomable" src="${_pdEsc(coverImg)}" alt="${_pdEsc(p.name)}" width="400" height="300" loading="${i < 2 ? 'eager' : 'lazy'}" decoding="async" fetchpriority="${i < 2 ? 'high' : 'low'}" style="--pimg-scale:${cardScale}%" onerror="this.style.display='none'">` : ''}` +
         `${_discountTagHtml(pct)}` +
         `<span class="pstock ${stockClass(s)}">${stockLabel(s)}</span>` +
         `<span class="pimg-emoji"${coverImg ? ' style="display:none"' : ''}>${p.e}</span>` +
@@ -405,13 +408,17 @@ function _renderGroupCard(g, i) {
   const cardScale = (typeof normalizeImageScale === 'function')
     ? normalizeImageScale(rep && rep.imageScale)
     : 100;
+  const groupImg = (rep && rep.img) ? rep.img : '';
+  const groupImgClick = groupImg
+    ? `openProductImageZoom('${_pdEsc(groupImg).replace(/'/g, "\\'")}')`
+    : `openGroupDetail('${gid}')`;
   const card =
     `<article class="pcard pcard-group${pct > 0 ? ' pcard-sale' : ''}" data-pid="${_pdEsc(rep && rep.id || g.id)}">` +
-      `<div class="pimg pimg-clickable" onclick="openGroupDetail('${gid}')">` +
-        `${rep && rep.img ? `<img class="pimg-photo" src="${_pdEsc(rep.img)}" alt="${_pdEsc(g.name)}" width="400" height="300" loading="${i < 2 ? 'eager' : 'lazy'}" decoding="async" fetchpriority="${i < 2 ? 'high' : 'low'}" style="--pimg-scale:${cardScale}%" onerror="this.style.display='none'">` : ''}` +
+      `<div class="pimg pimg-clickable" onclick="${groupImgClick}" title="${groupImg ? 'Ver imagen más grande' : ''}">` +
+        `${groupImg ? `<img class="pimg-photo pimg-zoomable" src="${_pdEsc(groupImg)}" alt="${_pdEsc(g.name)}" width="400" height="300" loading="${i < 2 ? 'eager' : 'lazy'}" decoding="async" fetchpriority="${i < 2 ? 'high' : 'low'}" style="--pimg-scale:${cardScale}%" onerror="this.style.display='none'">` : ''}` +
         `${_discountTagHtml(pct)}` +
         `<span class="pstock ${stockClass(s)}">${_pdEsc(stockTxt)}</span>` +
-        `<span class="pimg-emoji"${rep && rep.img ? ' style="display:none"' : ''}>${_pdEsc((g.e || (rep && rep.e) || ''))}</span>` +
+        `<span class="pimg-emoji"${groupImg ? ' style="display:none"' : ''}>${_pdEsc((g.e || (rep && rep.e) || ''))}</span>` +
       `</div>` +
       `<div class="pbody">` +
         `<div class="pclick" onclick="openGroupDetail('${gid}')">` +
@@ -511,6 +518,151 @@ function selectProductGalleryImg(index) {
     el.classList.toggle('is-active', idx === i);
   });
 }
+
+// ── Lightbox / zoom de imagen de producto ──
+let _imgZoom = { scale: 1, x: 0, y: 0, dragging: false, lastX: 0, lastY: 0, pointers: new Map() };
+
+function _ensureImgZoomOverlay() {
+  let ov = document.getElementById('imgZoomOverlay');
+  if (ov) return ov;
+  ov = document.createElement('div');
+  ov.id = 'imgZoomOverlay';
+  ov.className = 'img-zoom-overlay';
+  ov.setAttribute('role', 'dialog');
+  ov.setAttribute('aria-modal', 'true');
+  ov.setAttribute('aria-label', 'Imagen ampliada');
+  ov.innerHTML =
+    '<button type="button" class="img-zoom-close" aria-label="Cerrar" onclick="closeProductImageZoom()">✕</button>' +
+    '<div class="img-zoom-stage" id="imgZoomStage">' +
+      '<img id="imgZoomPhoto" alt="Producto ampliado" draggable="false">' +
+    '</div>' +
+    '<div class="img-zoom-hint">Rueda o pellizca para zoom · arrastra para mover</div>';
+  document.body.appendChild(ov);
+
+  ov.addEventListener('click', (e) => {
+    if (e.target === ov || e.target.id === 'imgZoomStage') closeProductImageZoom();
+  });
+
+  const stage = document.getElementById('imgZoomStage');
+  const photo = document.getElementById('imgZoomPhoto');
+
+  stage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.12 : 0.12;
+    _imgZoomSetScale(_imgZoom.scale + delta, e.clientX, e.clientY);
+  }, { passive: false });
+
+  stage.addEventListener('dblclick', (e) => {
+    e.preventDefault();
+    if (_imgZoom.scale > 1.05) _imgZoomReset();
+    else _imgZoomSetScale(2.4, e.clientX, e.clientY);
+  });
+
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.target !== photo && e.target !== stage) return;
+    stage.setPointerCapture(e.pointerId);
+    _imgZoom.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (_imgZoom.pointers.size === 1) {
+      _imgZoom.dragging = true;
+      _imgZoom.lastX = e.clientX;
+      _imgZoom.lastY = e.clientY;
+    }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!_imgZoom.pointers.has(e.pointerId)) return;
+    const prev = _imgZoom.pointers.get(e.pointerId);
+    _imgZoom.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (_imgZoom.pointers.size >= 2) {
+      const pts = Array.from(_imgZoom.pointers.values());
+      const d0 = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (!_imgZoom._pinchDist) _imgZoom._pinchDist = d0;
+      if (_imgZoom._pinchDist > 0) {
+        const factor = d0 / _imgZoom._pinchDist;
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2;
+        _imgZoomSetScale(_imgZoom.scale * factor, midX, midY);
+        _imgZoom._pinchDist = d0;
+      }
+      return;
+    }
+    if (!_imgZoom.dragging || _imgZoom.scale <= 1.01) return;
+    const dx = e.clientX - _imgZoom.lastX;
+    const dy = e.clientY - _imgZoom.lastY;
+    _imgZoom.lastX = e.clientX;
+    _imgZoom.lastY = e.clientY;
+    _imgZoom.x += dx;
+    _imgZoom.y += dy;
+    _imgZoomApply();
+  });
+  const endPointer = (e) => {
+    _imgZoom.pointers.delete(e.pointerId);
+    if (_imgZoom.pointers.size < 2) _imgZoom._pinchDist = 0;
+    if (_imgZoom.pointers.size === 0) _imgZoom.dragging = false;
+  };
+  stage.addEventListener('pointerup', endPointer);
+  stage.addEventListener('pointercancel', endPointer);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && ov.classList.contains('open')) closeProductImageZoom();
+  });
+  return ov;
+}
+
+function _imgZoomApply() {
+  const photo = document.getElementById('imgZoomPhoto');
+  if (!photo) return;
+  photo.style.transform = `translate(${_imgZoom.x}px, ${_imgZoom.y}px) scale(${_imgZoom.scale})`;
+  photo.classList.toggle('is-zoomed', _imgZoom.scale > 1.01);
+}
+
+function _imgZoomReset() {
+  _imgZoom.scale = 1;
+  _imgZoom.x = 0;
+  _imgZoom.y = 0;
+  _imgZoomApply();
+}
+
+function _imgZoomSetScale(next, clientX, clientY) {
+  const photo = document.getElementById('imgZoomPhoto');
+  const stage = document.getElementById('imgZoomStage');
+  if (!photo || !stage) return;
+  const prev = _imgZoom.scale;
+  const scale = Math.min(5, Math.max(1, next));
+  if (scale === prev) return;
+  if (clientX != null && clientY != null) {
+    const rect = stage.getBoundingClientRect();
+    const cx = clientX - rect.left - rect.width / 2;
+    const cy = clientY - rect.top - rect.height / 2;
+    const ratio = scale / prev;
+    _imgZoom.x = cx - (cx - _imgZoom.x) * ratio;
+    _imgZoom.y = cy - (cy - _imgZoom.y) * ratio;
+  }
+  if (scale === 1) { _imgZoom.x = 0; _imgZoom.y = 0; }
+  _imgZoom.scale = scale;
+  _imgZoomApply();
+}
+
+function openProductImageZoom(src) {
+  if (!src) return;
+  const ov = _ensureImgZoomOverlay();
+  const photo = document.getElementById('imgZoomPhoto');
+  photo.src = src;
+  _imgZoomReset();
+  ov.classList.add('open');
+  document.body.classList.add('img-zoom-open');
+}
+
+function closeProductImageZoom() {
+  const ov = document.getElementById('imgZoomOverlay');
+  if (!ov) return;
+  ov.classList.remove('open');
+  document.body.classList.remove('img-zoom-open');
+  _imgZoom.pointers.clear();
+  _imgZoom.dragging = false;
+  _imgZoom._pinchDist = 0;
+}
+
 let _pdColorProductId = null;  // producto raíz con groupColors
 
 // Actualiza ambos paginadores (superior e inferior) a la vez.
@@ -875,8 +1027,9 @@ function _fillProductDetailModal(p, g, opts) {
   if (overlay) overlay.classList.toggle('pd-sale-overlay', pct > 0);
 
   // Escala imageScale aplica a la VISTA PREVIA del catálogo (tarjeta), no al modal.
+  // Click en la foto del detalle → lightbox con zoom.
   const imgHtml = displayImg
-    ? `<img src="${_pdEsc(displayImg)}" alt="${_pdEsc(displayName)}" width="480" height="280" decoding="async" fetchpriority="high" onerror="this.style.display='none';this.parentNode.innerHTML='${_pdEsc(p.e || '')}'">`
+    ? `<img class="pd-img-zoomable" src="${_pdEsc(displayImg)}" alt="${_pdEsc(displayName)}" width="480" height="280" decoding="async" fetchpriority="high" role="button" tabindex="0" title="Ver más grande" onclick="openProductImageZoom(this.src)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductImageZoom(this.src)}" onerror="this.style.display='none';this.parentNode.innerHTML='${_pdEsc(p.e || '')}'">`
     : _pdEsc(p.e || '');
 
   // Miniaturas solo si hay fotos extra (galería > 1).
