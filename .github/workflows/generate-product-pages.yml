@@ -2,8 +2,8 @@ name: Generate product SEO pages
 
 on:
   schedule:
-    # 2 veces al día (UTC)
-    - cron: '15 6,18 * * *'
+    # 1 vez al día (UTC 12:15 ≈ 06:15 El Salvador)
+    - cron: '15 12 * * *'
   workflow_dispatch:
 
 permissions:
