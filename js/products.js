@@ -165,7 +165,7 @@ function applyRawProducts(rawProducts, opts) {
         ? Math.round(d.descuentoPct) : 0,
       // Escala visual de la foto en la tarjeta del catálogo (solo CSS).
       imageScale: normalizeImageScale(d.imageScale),
-      // Link público fijo (/p/slug/). Lo escribe la Cloud Function fijarSlugProducto.
+      // Link público fijo (/p/slug/). Lo guarda el inventario (PICOInventory) una sola vez.
       slug: typeof d.slug === 'string' ? d.slug : '',
       stock: s, cat, e,
       groupId, groupKind, groupName, variantLabel, variantColor, variantEnabled,

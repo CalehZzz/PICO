@@ -33,7 +33,7 @@ function storedProductSlug(p) {
 /**
  * Slug estable y único: nombre + prefijo del id de Firestore.
  * Si el producto ya tiene "slug" guardado, se usa ese: así renombrar un
- * producto no cambia su link (ver fijarSlugProducto en functions/index.js).
+ * producto no cambia su link. Lo guarda el inventario (PICOInventory).
  */
 function productPublicSlug(p) {
   if (!p || !p.id) return '';
