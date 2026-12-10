@@ -167,7 +167,7 @@ function patchHead(html, product, slug) {
     `  <h1 style="font-size:1.4rem;margin:0 0 8px">${esc(product.name)}</h1>\n` +
     `  <p style="margin:0 0 12px;color:#444">$${price.toFixed(2)} USD · PICO Electrónica · El Salvador</p>\n` +
     (product.imageUrl
-      ? `  <p><img src="${esc(absImg(product.imageUrl))}" alt="${esc(product.name)}" width="480" height="320" style="max-width:100%;height:auto;border-radius:12px"></p>\n`
+      ? `  <p><img src="${esc(absImg(product.imageUrl))}" alt="${esc(product.name)}" width="900" height="1200" style="max-width:100%;height:auto;border-radius:12px"></p>\n`
       : '') +
     (product.desc
       ? `  <p style="line-height:1.5;color:#333">${esc(product.desc.slice(0, 800))}</p>\n`
