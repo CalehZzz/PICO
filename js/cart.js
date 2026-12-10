@@ -1061,35 +1061,32 @@ function openCheckout() {
   if (saved.grade)   document.getElementById('studentGrade').value   = saved.grade;
   if (saved.section) document.getElementById('studentSection').value = saved.section;
 
-  // Entrega obligatoria. CDB se atiende como domicilio; EXSAL no opera.
+  // Entrega obligatoria. UDB/CDB se atienden como domicilio; EXSAL no opera.
   const sucursalInfoEl = document.getElementById('checkoutSucursalInfo');
-  const rawEntrega = saved.sucursal || selectedSucursal || '';
-  const entrega = (typeof operativeEntrega === 'function') ? operativeEntrega(rawEntrega) : rawEntrega;
-  if (rawEntrega === 'cdb' && entrega === 'domicilio' && typeof persistOperativeEntrega === 'function') {
+  const rawEntrega = saved.sucursal || selectedSucursal || 'domicilio';
+  let entrega = (typeof operativeEntrega === 'function') ? operativeEntrega(rawEntrega) : rawEntrega;
+  if ((rawEntrega === 'cdb' || rawEntrega === 'udb') && entrega === 'domicilio' && typeof persistOperativeEntrega === 'function') {
     persistOperativeEntrega(rawEntrega);
-    showToast('El retiro en Colegio Don Bosco aún no está disponible. Tu pedido va con envío a domicilio.');
+    showToast(rawEntrega === 'udb'
+      ? 'El retiro en Universidad Don Bosco no está disponible por ahora. Tu pedido va con envío a domicilio.'
+      : 'El retiro en Colegio Don Bosco no está disponible por ahora. Tu pedido va con envío a domicilio.');
   }
   if (!entrega) {
-    sucursalInfoEl.innerHTML = rawEntrega === 'exsal'
-      ? `<b>EXSAL no está disponible.</b> Elegí envío a domicilio o retiro en UDB <a href="#" onclick="closeModal('checkoutModal');reopenSucursalGate();return false" style="color:var(--b600);font-weight:600">aquí</a>.`
-      : `<b>Entrega no configurada.</b> Elegí cómo recibir tu pedido <a href="#" onclick="closeModal('checkoutModal');reopenSucursalGate();return false" style="color:var(--b600);font-weight:600">aquí</a> antes de continuar.`;
-    sucursalInfoEl.style.background = '#fee2e2';
-    sucursalInfoEl.style.borderColor = '#fca5a5';
-    sucursalInfoEl.style.color = '#dc2626';
-    document.getElementById('placeOrderBtn').disabled = true;
-  } else {
-    const esDomicilio = entrega === 'domicilio';
-    // Texto PÚBLICO: genérico, sin nombrar la institución.
-    sucursalInfoEl.innerHTML = esDomicilio
-      ? `<b>Entrega:</b> Envío a domicilio <span style="font-size:.75rem;color:var(--g400)">(podés cambiarlo con el botón de entrega)</span>`
-      : `<b>Entrega:</b> Retiro en sucursal <span style="font-size:.75rem;color:var(--g400)">(podés cambiarlo con el botón de entrega)</span>`;
-    sucursalInfoEl.style.background = '';
-    sucursalInfoEl.style.borderColor = '';
-    sucursalInfoEl.style.color = '';
-    document.getElementById('placeOrderBtn').disabled = false;
+    if (typeof persistOperativeEntrega === 'function') persistOperativeEntrega('domicilio');
+    else if (typeof ensureDomicilioEntrega === 'function') ensureDomicilioEntrega(true);
+    entrega = 'domicilio';
   }
+  const esDomicilio = entrega === 'domicilio';
+  // Texto PÚBLICO: genérico, sin nombrar la institución.
+  sucursalInfoEl.innerHTML = esDomicilio
+    ? `<b>Entrega:</b> Envío a domicilio`
+    : `<b>Entrega:</b> Retiro en sucursal`;
+  sucursalInfoEl.style.background = '';
+  sucursalInfoEl.style.borderColor = '';
+  sucursalInfoEl.style.color = '';
+  document.getElementById('placeOrderBtn').disabled = false;
 
-  // 'domicilio' (incluye CDB redirigido) | 'udb' (retiro sin envío)
+  // Por ahora solo domicilio (UDB/CDB pausados).
   toggleDeliveryFields(entrega);
 
   openModal('checkoutModal');
@@ -1166,35 +1163,25 @@ function selectPayment(method) {
 async function placeOrder() {
   const name    = document.getElementById('studentName').value.trim();
 
-  // Entrega operativa. CDB → domicilio. EXSAL no crea pedidos.
+  // Entrega operativa. Por ahora solo domicilio (UDB/CDB/EXSAL pausados).
   const savedProfile = getSavedProfile();
-  const rawEntrega = savedProfile.sucursal || selectedSucursal || null;
-  if (rawEntrega === 'exsal') {
-    showToast('EXSAL no está disponible. Elegí envío a domicilio o retiro en UDB.');
-    closeModal('checkoutModal');
-    if (typeof showSucursalGate === 'function') showSucursalGate();
-    return;
-  }
+  const rawEntrega = savedProfile.sucursal || selectedSucursal || 'domicilio';
   const sucursal = (typeof persistOperativeEntrega === 'function')
-    ? persistOperativeEntrega(rawEntrega)
-    : rawEntrega;
+    ? (persistOperativeEntrega(rawEntrega) || persistOperativeEntrega('domicilio'))
+    : 'domicilio';
   if (!sucursal) {
-    showToast('Configura tu sucursal en tu perfil');
-    closeModal('checkoutModal');
-    showPage('profile');
+    showToast('No se pudo configurar la entrega. Probá de nuevo.');
     return;
   }
 
-  // Universidad Don Bosco ('udb') → teléfono, sin envío.
-  // Domicilio (incluye quien eligió CDB) → datos de envío más abajo.
-  const esDomicilioEntrega = sucursal === 'domicilio';
-  const esUniversidad = sucursal === 'udb';
+  // Por ahora todos los pedidos nuevos van con envío a domicilio.
+  const esDomicilioEntrega = true;
+  const esUniversidad = false;
   const grade    = '';
   const section  = '';
   const cdbPhone = '';
-  const uniPhone = esUniversidad ? (document.getElementById('uniPhone').value || '').trim() : '';
+  const uniPhone = '';
   if (!name) { showToast('Ingresa tu nombre completo'); return; }
-  if (esUniversidad && !uniPhone) { showToast('Ingresa tu teléfono'); return; }
   // Institución de "Otros" (se atiende como domicilio): viaja en el correo al equipo.
   const visitaInstitucion = esDomicilioEntrega
     ? ((savedProfile.visitaInstitucion || '').trim() || (function(){ try { return localStorage.getItem(OTROS_KEY) || ''; } catch(_) { return ''; } })())

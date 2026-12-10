@@ -32,19 +32,15 @@ let stockMap         = {};
 let productGroups    = {};
 // Ítems del catálogo a renderizar: { type:'product'|'group', ... }
 let catalogItems     = [];
-// Entrega elegida: 'domicilio' | 'udb' (retiro en Universidad Don Bosco).
+// Entrega elegida: por ahora solo 'domicilio' (envío a domicilio).
 // El stock mostrado es el unificado (productos.stock, sede Central) y no
-// cambia según la entrega. 'cdb' y 'exsal' ya no operan como retiro.
+// cambia según la entrega. Retiro en UDB/CDB y EXSAL quedan pausados.
 const SUCURSAL_KEY   = 'pico_sucursal_v1';
 let selectedSucursal = localStorage.getItem(SUCURSAL_KEY) || null;
-// CDB físico aún no abre: un retiro guardado como 'cdb' pasa al flujo de domicilio.
-// EXSAL no se ofrece: se limpia para volver a pedir la entrega.
-if (selectedSucursal === 'cdb') {
+// Predeterminado: envío a domicilio. UDB/CDB/EXSAL no operan como retiro por ahora.
+if (!selectedSucursal || selectedSucursal === 'cdb' || selectedSucursal === 'udb' || selectedSucursal === 'exsal') {
   selectedSucursal = 'domicilio';
   try { localStorage.setItem(SUCURSAL_KEY, 'domicilio'); } catch (_) {}
-} else if (selectedSucursal === 'exsal') {
-  selectedSucursal = null;
-  try { localStorage.removeItem(SUCURSAL_KEY); } catch (_) {}
 }
 let cart             = {};
 let orders           = [];
@@ -162,11 +158,10 @@ function freezeOrderNumber(v) {
 }
 
 // Entrega que la tienda puede operar hoy.
-// 'cdb' (retiro en Colegio Don Bosco) → mismo flujo de domicilio.
+// Retiro en CDB/UDB pausado → mismo flujo de domicilio.
 // 'exsal' no se ofrece.
-// 'udb' sigue siendo retiro, sin envío, y descuenta stock/stats de Central.
 function operativeEntrega(suc) {
-  if (suc === 'cdb') return 'domicilio';
+  if (suc === 'cdb' || suc === 'udb') return 'domicilio';
   if (suc === 'exsal') return null;
   return suc || null;
 }

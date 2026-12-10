@@ -172,19 +172,31 @@ async function fixStockTotal() {
 }
 
 // ═══════════════════════════════════════════════════
-//  SELECTOR DE ENTREGA (modal de entrada, obligatorio)
-//  Valores de entrega operativos:
-//    'domicilio' → Envío a domicilio (también si eligen Colegio Don Bosco:
-//                  el retiro en CDB aún no abre)
-//    'udb'       → Retiro en sucursal · Universidad Don Bosco (sin envío)
-//  EXSAL no se ofrece. En el sub-selector de retiro también hay
-//  "Envío a domicilio" (para quien no pertenece a UDB y no debe escribir
-//  "ninguna institución" en Otros).
-//  "Otros" (escribir institución) → se atiende como 'domicilio' y se guarda la
-//  institución para avisar por correo al equipo. Inventario ÚNICO: la entrega
-//  NO cambia el stock, por eso ya no se vacía el carrito al cambiarla.
+//  SELECTOR DE ENTREGA
+//  Por ahora solo opera 'domicilio' (envío a domicilio).
+//  Retiro en UDB/CDB y EXSAL quedan pausados; si alguien los elige,
+//  se redirige a domicilio. "Otros" (escribir institución) también
+//  se atiende como domicilio y avisa al equipo por correo.
+//  Inventario ÚNICO: la entrega NO cambia el stock.
 // ═══════════════════════════════════════════════════
 const OTROS_KEY = 'pico_otros_institucion_v1';
+
+function ensureDomicilioEntrega(silent) {
+  const op = (typeof persistOperativeEntrega === 'function')
+    ? persistOperativeEntrega('domicilio')
+    : (() => {
+        selectedSucursal = 'domicilio';
+        try { localStorage.setItem(SUCURSAL_KEY, 'domicilio'); } catch (_) {}
+        return 'domicilio';
+      })();
+  if (!silent) {
+    showToast('Entrega: Envío a domicilio');
+    if (typeof updateSucursalBadge === 'function') updateSucursalBadge();
+  } else if (typeof updateSucursalBadge === 'function') {
+    updateSucursalBadge();
+  }
+  return !!op;
+}
 
 function showSucursalGate() {
   const m = document.getElementById('sucursalGateModal');
@@ -201,7 +213,7 @@ function showSucursalGate() {
   document.body.style.touchAction = 'none';
 }
 
-/** Cierra el gate sin elegir entrega (se vuelve a pedir al agregar). */
+/** Cierra el gate sin elegir entrega. */
 function closeSucursalGate() {
   const m = document.getElementById('sucursalGateModal');
   if (m) m.classList.remove('open');
@@ -211,12 +223,10 @@ function closeSucursalGate() {
   }
 }
 
-/** true si ya hay entrega; si no, reabre el modal y bloquea la acción. */
+/** true si ya hay entrega; si no, fija domicilio (sin modal). */
 function requireSucursalForCart() {
   if (selectedSucursal) return true;
-  showToast('Elegí cómo recibir tu pedido para agregar productos');
-  showSucursalGate();
-  return false;
+  return ensureDomicilioEntrega(true);
 }
 
 // Etiqueta PÚBLICA (cliente): nunca nombra la institución.
@@ -235,10 +245,10 @@ function sucursalInternalLabel(suc) {
   }
 }
 
-// El usuario elige "Retiro en sucursal": revela el sub-selector de institución.
+// Retiro en sucursal (UDB/CDB) pausado: se queda en envío a domicilio.
 function gateShowPickup() {
-  const panel = document.getElementById('gatePickupPanel');
-  if (panel) panel.style.display = 'block';
+  showToast('El retiro en UDB y CDB no está disponible por ahora. Tu pedido va con envío a domicilio.');
+  gateChooseDomicilio();
 }
 // Cambia el sub-selector: muestra el campo de texto solo si es "Otros".
 function gatePickupSelectChange(v) {
@@ -251,13 +261,14 @@ function gateChooseDomicilio() {
   syncOtrosToProfile('');
   chooseGateSucursal('domicilio');
 }
-// Confirma la opción del sub-selector (CDB / UDB / Envío a domicilio / Otros).
+// Confirma la opción del sub-selector. UDB/CDB/EXSAL → domicilio por ahora.
 function gateConfirmPickup() {
   const sel = document.getElementById('gatePickupSelect');
   const v   = sel ? sel.value : '';
   if (!v) { showToast('Elegí desde dónde nos visitás'); return; }
   if (v === 'exsal') {
-    showToast('EXSAL no está disponible por ahora.');
+    showToast('EXSAL no está disponible por ahora. Tu pedido va con envío a domicilio.');
+    gateChooseDomicilio();
     return;
   }
   if (v === 'otros') {
@@ -272,18 +283,19 @@ function gateConfirmPickup() {
     showOtrosWelcome(inst);
     return;
   }
-  // Retiro en CDB aún no abre: mismo flujo de envío a domicilio.
-  if (v === 'cdb') {
+  // Retiro en CDB/UDB pausado: mismo flujo de envío a domicilio.
+  if (v === 'cdb' || v === 'udb') {
     try { localStorage.removeItem(OTROS_KEY); } catch (_) {}
     syncOtrosToProfile('');
     chooseGateSucursal('domicilio');
-    showToast('El retiro en Colegio Don Bosco aún no está disponible. Tu pedido va con envío a domicilio.');
+    showToast(v === 'udb'
+      ? 'El retiro en Universidad Don Bosco no está disponible por ahora. Tu pedido va con envío a domicilio.'
+      : 'El retiro en Colegio Don Bosco no está disponible por ahora. Tu pedido va con envío a domicilio.');
     return;
   }
-  // 'domicilio' (opción del listado) o 'udb' (retiro sin envío).
   try { localStorage.removeItem(OTROS_KEY); } catch (_) {}
   syncOtrosToProfile('');
-  chooseGateSucursal(v);
+  chooseGateSucursal('domicilio');
 }
 
 function chooseGateSucursal(suc) {

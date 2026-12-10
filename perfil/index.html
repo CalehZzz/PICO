@@ -34,10 +34,9 @@
 
       <label class="flabel">¿Cómo querés recibir tus pedidos?</label>
       <select id="profileSucursal" class="fselect" onchange="onProfileSucursalChange(this.value)">
-        <option value="">Seleccionar...</option>
         <option value="domicilio">Envío a domicilio</option>
-        <option value="cdb">Colegio Don Bosco</option>
-        <option value="udb">Universidad Don Bosco</option>
+        <option value="cdb" disabled>Colegio Don Bosco · no disponible</option>
+        <option value="udb" disabled>Universidad Don Bosco · no disponible</option>
         <option value="exsal" disabled>EXSAL · no disponible</option>
       </select>
 
