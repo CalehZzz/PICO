@@ -1067,9 +1067,6 @@ function openCheckout() {
   let entrega = (typeof operativeEntrega === 'function') ? operativeEntrega(rawEntrega) : rawEntrega;
   if ((rawEntrega === 'cdb' || rawEntrega === 'udb') && entrega === 'domicilio' && typeof persistOperativeEntrega === 'function') {
     persistOperativeEntrega(rawEntrega);
-    showToast(rawEntrega === 'udb'
-      ? 'El retiro en Universidad Don Bosco no está disponible por ahora. Tu pedido va con envío a domicilio.'
-      : 'El retiro en Colegio Don Bosco no está disponible por ahora. Tu pedido va con envío a domicilio.');
   }
   if (!entrega) {
     if (typeof persistOperativeEntrega === 'function') persistOperativeEntrega('domicilio');

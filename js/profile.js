@@ -159,19 +159,9 @@ function toggleProfileSections(sucursal) {
 }
 
 function onProfileSucursalChange(v) {
-  if (v === 'cdb' || v === 'udb') {
+  if (v === 'cdb' || v === 'udb' || v === 'exsal') {
     const sel = document.getElementById('profileSucursal');
     if (sel) sel.value = 'domicilio';
-    showToast(v === 'udb'
-      ? 'El retiro en Universidad Don Bosco no está disponible por ahora. Tu pedido va con envío a domicilio.'
-      : 'El retiro en Colegio Don Bosco no está disponible por ahora. Tu pedido va con envío a domicilio.');
-    toggleProfileSections('domicilio');
-    return;
-  }
-  if (v === 'exsal') {
-    const sel = document.getElementById('profileSucursal');
-    if (sel) sel.value = 'domicilio';
-    showToast('EXSAL no está disponible por ahora. Tu pedido va con envío a domicilio.');
     toggleProfileSections('domicilio');
     return;
   }
