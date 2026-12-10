@@ -5,4 +5,17 @@ Disallow: /perfil/
 Disallow: /mis-pedidos/
 Disallow: /juego/
 
+# Google Imágenes: no indexar decoraciones de temporada (luces, regalos, logos
+# festivos). Sin esto Google elige la guirnalda navideña como miniatura de los
+# productos. Googlebot-Image sigue solo este grupo, por eso se repiten las reglas.
+User-agent: Googlebot-Image
+Allow: /
+Disallow: /admin/
+Disallow: /perfil/
+Disallow: /mis-pedidos/
+Disallow: /juego/
+Disallow: /imagenes/holiday/
+Disallow: /logo-christmas.png
+Disallow: /logo-discount.png
+
 Sitemap: https://picosv.com/sitemap.xml

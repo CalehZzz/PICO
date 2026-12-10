@@ -138,6 +138,8 @@ function patchHead(html, product, slug) {
     /<meta property="og:image" content="[^"]*">/i,
     `<meta property="og:image" content="${esc(img)}">`
   );
+  // Las medidas 1200x630 de index.html son de og-image.png, no de la foto del producto.
+  out = out.replace(/\n?<meta property="og:image:(width|height)" content="[^"]*">/gi, '');
   out = out.replace(
     /<meta name="twitter:title" content="[^"]*">/i,
     `<meta name="twitter:title" content="${esc(title)}">`
