@@ -3,6 +3,8 @@
  * Genera /p/{slug}/index.html + sitemap.xml desde Firestore (lectura pública).
  * Las páginas son la misma SPA del catálogo con meta SEO del producto.
  * Stock/precio en vivo siguen viniendo de Firestore en el cliente.
+ * El link de cada producto es su campo "slug" si existe (fijo aunque se
+ * renombre); si no, nombre + prefijo del id.
  *
  * Uso: node scripts/generate-product-pages.mjs
  */
@@ -28,8 +30,16 @@ function slugifyProductName(name) {
     .slice(0, 72) || 'producto';
 }
 
+// Mismo criterio que js/product-seo.js y functions/index.js: si el producto
+// tiene "slug" guardado se usa ese, para que renombrarlo no cambie el link.
+function storedProductSlug(p) {
+  const s = typeof p.slug === 'string' ? p.slug.trim() : '';
+  if (!s || !/^[a-z0-9-]{1,80}--[A-Za-z0-9]{1,10}$/.test(s)) return '';
+  return s.endsWith('--' + String(p.id).slice(0, 10)) ? s : '';
+}
+
 function productPublicSlug(p) {
-  return slugifyProductName(p.name) + '--' + String(p.id).slice(0, 10);
+  return storedProductSlug(p) || (slugifyProductName(p.name) + '--' + String(p.id).slice(0, 10));
 }
 
 function esc(s) {
@@ -66,7 +76,8 @@ async function fetchAllProducts() {
       const desc = String(sval(f.desc) || '');
       const price = Number(sval(f.price) || 0);
       let imageUrl = String(sval(f.imageUrl) || '');
-      docs.push({ id, name, desc, price, imageUrl });
+      const slug = String(sval(f.slug) || '');
+      docs.push({ id, name, desc, price, imageUrl, slug });
     }
     token = data.nextPageToken || null;
     if (!token) break;

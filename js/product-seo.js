@@ -23,10 +23,21 @@ function slugifyProductName(name) {
     .slice(0, 72) || 'producto';
 }
 
-/** Slug estable y único: nombre + prefijo del id de Firestore. */
+/** Slug guardado en Firestore (campo "slug") si es válido para este producto. */
+function storedProductSlug(p) {
+  const s = p && typeof p.slug === 'string' ? p.slug.trim() : '';
+  if (!s || !/^[a-z0-9-]{1,80}--[A-Za-z0-9]{1,10}$/.test(s)) return '';
+  return s.endsWith('--' + String(p.id).slice(0, 10)) ? s : '';
+}
+
+/**
+ * Slug estable y único: nombre + prefijo del id de Firestore.
+ * Si el producto ya tiene "slug" guardado, se usa ese: así renombrar un
+ * producto no cambia su link (ver fijarSlugProducto en functions/index.js).
+ */
 function productPublicSlug(p) {
   if (!p || !p.id) return '';
-  return slugifyProductName(p.name) + '--' + String(p.id).slice(0, 10);
+  return storedProductSlug(p) || (slugifyProductName(p.name) + '--' + String(p.id).slice(0, 10));
 }
 
 function isProductSeoPath(pathname) {

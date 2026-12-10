@@ -932,6 +932,52 @@ exports.confirmWompiOnAck = functions
 //  No reacciona a cambios posteriores (rastreo, entrega) para no
 //  reenviar pedidos viejos que nunca tuvieron el flag.
 // ════════════════════════════════════════════════════════════════
+// ─── Link público fijo de cada producto (/p/slug/) ───
+// El link se arma con el nombre del producto. Para que renombrarlo NO cambie
+// el link (y Google no pierda la página), se guarda una sola vez en el campo
+// "slug" y ya no se toca. Si el producto ya existía sin "slug", se usa el
+// nombre ANTERIOR al cambio, que es el link que ya estaba publicado.
+// Debe coincidir con slugifyProductName de js/product-seo.js y del generador.
+function slugifyProductNameSrv(name) {
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 72) || 'producto';
+}
+
+function validStoredSlug(slug, id) {
+  const s = typeof slug === 'string' ? slug.trim() : '';
+  if (!s || !/^[a-z0-9-]{1,80}--[A-Za-z0-9]{1,10}$/.test(s)) return false;
+  return s.endsWith('--' + String(id).slice(0, 10));
+}
+
+exports.fijarSlugProducto = functions.firestore
+  .document('productos/{productId}')
+  .onWrite(async (change, context) => {
+    if (!change.after.exists) return null;
+    const id = context.params.productId;
+    const after = change.after.data() || {};
+    if (validStoredSlug(after.slug, id)) return null;
+
+    const before = change.before.exists ? (change.before.data() || {}) : null;
+    let slug = '';
+    if (before && validStoredSlug(before.slug, id)) {
+      slug = before.slug.trim();               // alguien borró/dañó el slug: restaurarlo
+    } else {
+      const baseName = (before && before.name) ? before.name : after.name;
+      slug = slugifyProductNameSrv(baseName) + '--' + String(id).slice(0, 10);
+    }
+    try {
+      await change.after.ref.update({ slug });
+    } catch (e) {
+      console.error('fijarSlugProducto', id, e && e.message);
+    }
+    return null;
+  });
+
 exports.syncOrderNotifyEmail = functions.firestore
   .document('pedidos/{orderId}')
   .onWrite(async (change, context) => {
