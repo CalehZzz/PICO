@@ -15,8 +15,11 @@ const ROOT = path.resolve(__dirname, '..');
 const PROJECT = process.env.PICO_FIRESTORE_PROJECT || 'pico-6c040';
 const SITE = 'https://picosv.com';
 const OUT_DIR = path.join(ROOT, 'p');
+const PRODUCTOS_DIR = path.join(ROOT, 'productos');
 const INDEX_PATH = path.join(ROOT, 'index.html');
 const SITEMAP_PATH = path.join(ROOT, 'sitemap.xml');
+const CATALOG_JSONLD_BEGIN = '<!-- PICO_CATALOG_JSONLD_BEGIN -->';
+const CATALOG_JSONLD_END = '<!-- PICO_CATALOG_JSONLD_END -->';
 
 function slugifyProductName(name) {
   return String(name || '')
@@ -183,6 +186,7 @@ function writeSitemap(entries) {
   const today = new Date().toISOString().slice(0, 10);
   const urls = [
     { loc: `${SITE}/`, priority: '1.0' },
+    { loc: `${SITE}/productos/`, priority: '0.9' },
     ...entries.map(e => ({ loc: e.url, priority: '0.8' }))
   ];
   const body = urls.map(u =>
@@ -194,6 +198,111 @@ function writeSitemap(entries) {
     body +
     `\n</urlset>\n`;
   fs.writeFileSync(SITEMAP_PATH, xml);
+}
+
+/** Índice HTML estático para crawlers/IA (sin depender del catálogo JS). */
+function writeProductosIndex(entries) {
+  const sorted = [...entries].sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), 'es', { sensitivity: 'base' })
+  );
+  const items = sorted.map(e =>
+    `    <li><a href="${esc(e.url)}">${esc(e.name)}</a></li>`
+  ).join('\n');
+  const html =
+`<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Índice de productos · PICO Electrónica</title>
+<meta name="description" content="Listado completo de componentes electrónicos disponibles en PICO Electrónica, El Salvador. Incluye microcontroladores, sensores, módulos, drivers y más.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="${SITE}/productos/">
+<meta name="googlebot" content="index, follow, max-snippet:-1">
+<script type="application/ld+json">
+${JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'Índice de productos · PICO Electrónica',
+  url: `${SITE}/productos/`,
+  isPartOf: { '@type': 'WebSite', name: 'PICO Electrónica', url: `${SITE}/` },
+  about: 'Catálogo de componentes electrónicos en El Salvador',
+  numberOfItems: sorted.length,
+  mainEntity: {
+    '@type': 'ItemList',
+    itemListOrder: 'https://schema.org/ItemListOrderAscending',
+    numberOfItems: sorted.length,
+    itemListElement: sorted.map((e, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: e.name,
+      url: e.url
+    }))
+  }
+}, null, 2)}
+</script>
+</head>
+<body>
+<main>
+  <h1>Índice de productos · PICO Electrónica</h1>
+  <p>Catálogo completo de componentes electrónicos en El Salvador (${sorted.length} productos). Envío a domicilio en todo el país.</p>
+  <p><a href="${SITE}/">Volver a la tienda</a></p>
+  <ul>
+${items}
+  </ul>
+</main>
+</body>
+</html>
+`;
+  fs.mkdirSync(PRODUCTOS_DIR, { recursive: true });
+  fs.writeFileSync(path.join(PRODUCTOS_DIR, 'index.html'), html);
+}
+
+/** JSON-LD ItemList en el home: invisible para personas, útil para Google/IA. */
+function patchHomeCatalogJsonLd(entries) {
+  let html = fs.readFileSync(INDEX_PATH, 'utf8');
+  const sorted = [...entries].sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), 'es', { sensitivity: 'base' })
+  );
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'Catálogo de productos PICO Electrónica',
+    description: 'Componentes electrónicos disponibles en PICO Electrónica, El Salvador',
+    numberOfItems: sorted.length,
+    itemListElement: sorted.map((e, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: e.name,
+      url: e.url
+    }))
+  };
+  const block =
+    `${CATALOG_JSONLD_BEGIN}\n` +
+    `<script type="application/ld+json">\n${JSON.stringify(jsonLd, null, 2)}\n</script>\n` +
+    `${CATALOG_JSONLD_END}`;
+
+  if (html.includes(CATALOG_JSONLD_BEGIN) && html.includes(CATALOG_JSONLD_END)) {
+    html = html.replace(
+      new RegExp(`${CATALOG_JSONLD_BEGIN}[\\s\\S]*?${CATALOG_JSONLD_END}`),
+      block
+    );
+  } else {
+    html = html.replace(
+      '</script>\n\n<link rel="preconnect"',
+      `</script>\n\n${block}\n\n<link rel="preconnect"`
+    );
+  }
+
+  // Enlace crawlable oculto visualmente (no cambia el diseño).
+  if (!html.includes('href="/productos/"')) {
+    html = html.replace(
+      '<body data-page="catalog">',
+      '<body data-page="catalog">\n<a class="sr-only" href="/productos/">Índice de productos PICO Electrónica</a>'
+    );
+  }
+
+  fs.writeFileSync(INDEX_PATH, html);
 }
 
 function rmDirRecursive(dir) {
@@ -236,7 +345,9 @@ async function main() {
   }
 
   writeSitemap(entries);
-  console.log(`Generadas ${entries.length} páginas en /p/ y sitemap.xml`);
+  writeProductosIndex(entries);
+  patchHomeCatalogJsonLd(entries);
+  console.log(`Generadas ${entries.length} páginas en /p/, /productos/ y sitemap.xml`);
 }
 
 main().catch(err => {
