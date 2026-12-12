@@ -15,7 +15,6 @@ const ROOT = path.resolve(__dirname, '..');
 const PROJECT = process.env.PICO_FIRESTORE_PROJECT || 'pico-6c040';
 const SITE = 'https://picosv.com';
 const OUT_DIR = path.join(ROOT, 'p');
-const PRODUCTOS_DIR = path.join(ROOT, 'productos');
 const INDEX_PATH = path.join(ROOT, 'index.html');
 const SITEMAP_PATH = path.join(ROOT, 'sitemap.xml');
 const CATALOG_JSONLD_BEGIN = '<!-- PICO_CATALOG_JSONLD_BEGIN -->';
@@ -199,29 +198,6 @@ function writeSitemap(entries) {
   fs.writeFileSync(SITEMAP_PATH, xml);
 }
 
-/** /productos/ redirige a la tienda; el catálogo para IA vive en JSON-LD del home. */
-function writeProductosIndex() {
-  const html =
-`<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PICO Electrónica</title>
-<meta name="robots" content="noindex, follow">
-<link rel="canonical" href="${SITE}/">
-<meta http-equiv="refresh" content="0; url=/">
-<script>location.replace('/');</script>
-</head>
-<body>
-<p><a href="/">Ir a la tienda PICO Electrónica</a></p>
-</body>
-</html>
-`;
-  fs.mkdirSync(PRODUCTOS_DIR, { recursive: true });
-  fs.writeFileSync(path.join(PRODUCTOS_DIR, 'index.html'), html);
-}
-
 /** JSON-LD ItemList en el home: invisible para personas, útil para Google/IA. */
 function patchHomeCatalogJsonLd(entries) {
   let html = fs.readFileSync(INDEX_PATH, 'utf8');
@@ -307,9 +283,8 @@ async function main() {
   }
 
   writeSitemap(entries);
-  writeProductosIndex();
   patchHomeCatalogJsonLd(entries);
-  console.log(`Generadas ${entries.length} páginas en /p/ y sitemap.xml ( /productos/ → home )`);
+  console.log(`Generadas ${entries.length} páginas en /p/ y sitemap.xml`);
 }
 
 main().catch(err => {
