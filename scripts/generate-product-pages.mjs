@@ -186,7 +186,6 @@ function writeSitemap(entries) {
   const today = new Date().toISOString().slice(0, 10);
   const urls = [
     { loc: `${SITE}/`, priority: '1.0' },
-    { loc: `${SITE}/productos/`, priority: '0.9' },
     ...entries.map(e => ({ loc: e.url, priority: '0.8' }))
   ];
   const body = urls.map(u =>
@@ -200,57 +199,22 @@ function writeSitemap(entries) {
   fs.writeFileSync(SITEMAP_PATH, xml);
 }
 
-/** Índice HTML estático para crawlers/IA (sin depender del catálogo JS). */
-function writeProductosIndex(entries) {
-  const sorted = [...entries].sort((a, b) =>
-    String(a.name || '').localeCompare(String(b.name || ''), 'es', { sensitivity: 'base' })
-  );
-  const items = sorted.map(e =>
-    `    <li><a href="${esc(e.url)}">${esc(e.name)}</a></li>`
-  ).join('\n');
+/** /productos/ redirige a la tienda; el catálogo para IA vive en JSON-LD del home. */
+function writeProductosIndex() {
   const html =
 `<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Índice de productos · PICO Electrónica</title>
-<meta name="description" content="Listado completo de componentes electrónicos disponibles en PICO Electrónica, El Salvador. Incluye microcontroladores, sensores, módulos, drivers y más.">
-<meta name="robots" content="index, follow">
-<link rel="canonical" href="${SITE}/productos/">
-<meta name="googlebot" content="index, follow, max-snippet:-1">
-<script type="application/ld+json">
-${JSON.stringify({
-  '@context': 'https://schema.org',
-  '@type': 'CollectionPage',
-  name: 'Índice de productos · PICO Electrónica',
-  url: `${SITE}/productos/`,
-  isPartOf: { '@type': 'WebSite', name: 'PICO Electrónica', url: `${SITE}/` },
-  about: 'Catálogo de componentes electrónicos en El Salvador',
-  numberOfItems: sorted.length,
-  mainEntity: {
-    '@type': 'ItemList',
-    itemListOrder: 'https://schema.org/ItemListOrderAscending',
-    numberOfItems: sorted.length,
-    itemListElement: sorted.map((e, i) => ({
-      '@type': 'ListItem',
-      position: i + 1,
-      name: e.name,
-      url: e.url
-    }))
-  }
-}, null, 2)}
-</script>
+<title>PICO Electrónica</title>
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="${SITE}/">
+<meta http-equiv="refresh" content="0; url=/">
+<script>location.replace('/');</script>
 </head>
 <body>
-<main>
-  <h1>Índice de productos · PICO Electrónica</h1>
-  <p>Catálogo completo de componentes electrónicos en El Salvador (${sorted.length} productos). Envío a domicilio en todo el país.</p>
-  <p><a href="${SITE}/">Volver a la tienda</a></p>
-  <ul>
-${items}
-  </ul>
-</main>
+<p><a href="/">Ir a la tienda PICO Electrónica</a></p>
 </body>
 </html>
 `;
@@ -294,13 +258,11 @@ function patchHomeCatalogJsonLd(entries) {
     );
   }
 
-  // Enlace crawlable oculto visualmente (no cambia el diseño).
-  if (!html.includes('href="/productos/"')) {
-    html = html.replace(
-      '<body data-page="catalog">',
-      '<body data-page="catalog">\n<a class="sr-only" href="/productos/">Índice de productos PICO Electrónica</a>'
-    );
-  }
+  // Quitar enlace viejo a /productos/ si quedó de una versión anterior.
+  html = html.replace(
+    /\n?<a class="sr-only" href="\/productos\/">Índice de productos PICO Electrónica<\/a>/g,
+    ''
+  );
 
   fs.writeFileSync(INDEX_PATH, html);
 }
@@ -345,9 +307,9 @@ async function main() {
   }
 
   writeSitemap(entries);
-  writeProductosIndex(entries);
+  writeProductosIndex();
   patchHomeCatalogJsonLd(entries);
-  console.log(`Generadas ${entries.length} páginas en /p/, /productos/ y sitemap.xml`);
+  console.log(`Generadas ${entries.length} páginas en /p/ y sitemap.xml ( /productos/ → home )`);
 }
 
 main().catch(err => {
