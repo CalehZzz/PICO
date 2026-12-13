@@ -2287,3 +2287,35 @@ body.holiday-theme .empty-sleigh img{
   .holiday-star,.sleigh-gift-fall,.sleigh-gift-pop,.sleigh-gift-burst,
   body.holiday-theme .holiday-sleigh-btn.sleigh-overflow{animation:none!important}
 }
+
+/* ─── Rastreo PICO (admin + cliente) ─── */
+.track-type-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.track-type-opt{text-align:left;border:1.5px solid rgba(17,24,39,.12);background:#fff;border-radius:12px;padding:11px 12px;cursor:pointer;font-family:var(--font);color:var(--g900)}
+.track-type-opt strong{display:block;font-size:.88rem;margin-bottom:2px}
+.track-type-opt span{display:block;font-size:.72rem;color:var(--g500);line-height:1.35;font-weight:500}
+.track-type-opt.active{border-color:var(--b500);background:rgba(0,113,227,.08);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
+.pico-track-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pico-track-view{padding:7px 12px;font-size:.75rem;font-weight:700}
+.pico-st{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 9px;font-size:.72rem;font-weight:700;white-space:nowrap}
+.pico-st-prep{background:#fff7ed;color:#c2410c}
+.pico-st-pick{background:#f5f3ff;color:#6d28d9}
+.pico-st-route{background:#eff6ff;color:#1d4ed8}
+.pico-st-done{background:#ecfdf5;color:#047857}
+.pico-seg-empty{color:var(--g400);font-size:.88rem;padding:12px 0}
+.pico-seg-card{max-width:420px;margin:8px auto 0;background:#fff;border:1px solid #dbe3ee;border-radius:18px;padding:22px;box-shadow:0 10px 30px rgba(15,23,42,.06)}
+.pico-seg-brand{font-weight:800;color:var(--b600);letter-spacing:.04em;font-size:.85rem;margin-bottom:10px}
+.pico-seg-card h1{margin:0 0 4px;font-size:1.25rem}
+.pico-seg-sub{margin:0 0 16px;color:var(--g500);font-size:.88rem}
+.pico-seg-id{font-family:ui-monospace,monospace;background:#eff6ff;color:#1d4ed8;border-radius:10px;padding:10px 12px;font-weight:700;margin-bottom:18px}
+.pico-tl{display:grid}
+.pico-tl-step{display:grid;grid-template-columns:28px 1fr;gap:12px;position:relative;padding-bottom:18px}
+.pico-tl-step:not(:last-child)::before{content:"";position:absolute;left:12px;top:22px;bottom:0;width:2px;background:#e2e8f0}
+.pico-tl-dot{width:22px;height:22px;border-radius:50%;border:2px solid #cbd5e1;background:#fff;margin-top:2px}
+.pico-tl-step.done .pico-tl-dot{background:var(--b600);border-color:var(--b600);box-shadow:0 0 0 4px #dbeafe}
+.pico-tl-step.done:not(:last-child)::before{background:#93c5fd}
+.pico-tl-step.active .pico-tl-dot{border-color:var(--b600);background:#fff;box-shadow:inset 0 0 0 5px var(--b600)}
+.pico-tl-t{font-weight:700;font-size:.92rem}
+.pico-tl-d{font-size:.8rem;color:var(--g500);margin-top:2px}
+@media (max-width:520px){
+  .track-type-seg{grid-template-columns:1fr}
+}

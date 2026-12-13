@@ -82,6 +82,7 @@ function refreshAdminAfterChange() {
   loadAdminSection('active');
   loadAdminSection('done');
   loadAdminRatings();
+  if (typeof loadPicoTrackings === 'function') loadPicoTrackings();
 }
 
 function renderAdminPanel() {
@@ -98,6 +99,7 @@ function renderAdminPanel() {
   loadAdminSection('active');
   loadAdminSection('done');
   loadAdminRatings();
+  if (typeof loadPicoTrackings === 'function') loadPicoTrackings();
 }
 
 // ═══════════════════════════════════════════════════
@@ -933,11 +935,19 @@ async function changeStatus(firestoreId, val) {
         }
         renderProducts();
         refreshAdminAfterChange();
+        if (typeof onPicoOrderDelivered === 'function') {
+          onPicoOrderDelivered(firestoreId, freshData).catch(e => console.warn('onPicoOrderDelivered:', e));
+        }
         showToast('Pedido marcado como entregado');
         return;
       }
     }
     refreshAdminAfterChange();
+    if (val === 'delivered' && typeof onPicoOrderDelivered === 'function') {
+      db.collection('pedidos').doc(firestoreId).get().then(s => {
+        onPicoOrderDelivered(firestoreId, s.data() || {}).catch(e => console.warn('onPicoOrderDelivered:', e));
+      }).catch(() => {});
+    }
     showToast('Marcado como entregado');
   } catch (err) {
     showToast('Error: ' + err.message);
@@ -1119,24 +1129,36 @@ function copyFieldRow(label, value) {
 
 // Asignar link + ID de rastreo + costo real del envío → el pedido pasa a 'confirmado'
 async function setTrackingId(firestoreId) {
+  const type = (typeof currentTrackingType === 'function') ? currentTrackingType() : 'boxful';
   const urlInput = document.getElementById('trackingUrlInput');
   const input = document.getElementById('trackingInput');
+  const picoInput = document.getElementById('trackingPicoInput');
   const envioInput = document.getElementById('envioRealInput');
-  const rawUrl = (urlInput?.value || '').trim();
-  const tid = (input?.value || '').trim();
-  if (!rawUrl) { showToast('Ingresa el link de rastreo'); return; }
-  if (!tid) { showToast('Ingresa el número de rastreo'); return; }
-  const trackingUrl = (typeof normalizeTrackingUrl === 'function')
-    ? normalizeTrackingUrl(rawUrl)
-    : rawUrl;
-  if (!trackingUrl) { showToast('Link de rastreo inválido (usa http:// o https://)'); return; }
+  const o = findLoadedOrder(firestoreId);
+  let tid = '';
+  let trackingUrl = '';
+  if (type === 'pico') {
+    tid = String((picoInput && picoInput.value) || (o && o.code) || '').trim();
+    if (!tid) { showToast('Este pedido no tiene código para el rastreo PICO'); return; }
+    trackingUrl = (typeof picoTrackingPageUrl === 'function')
+      ? picoTrackingPageUrl(tid)
+      : ('https://picosv.com/seguimiento/?id=' + encodeURIComponent(tid));
+  } else {
+    const rawUrl = (urlInput?.value || '').trim();
+    tid = (input?.value || '').trim();
+    if (!rawUrl) { showToast('Ingresa el link de rastreo'); return; }
+    if (!tid) { showToast('Ingresa el número de rastreo'); return; }
+    trackingUrl = (typeof normalizeTrackingUrl === 'function')
+      ? normalizeTrackingUrl(rawUrl)
+      : rawUrl;
+    if (!trackingUrl) { showToast('Link de rastreo inválido (usa http:// o https://)'); return; }
+  }
 
   const rawEnvio = (envioInput?.value || '').trim();
   if (rawEnvio === '') { showToast('Ingresa el costo real del envío'); return; }
   const costoEnvioReal = parseFloat(rawEnvio);
   if (isNaN(costoEnvioReal) || costoEnvioReal < 0) { showToast('Costo de envío inválido'); return; }
 
-  const o = findLoadedOrder(firestoreId);
   const cobrado = (o && typeof o.envioCosto === 'number') ? o.envioCosto : 0;
   const diff = +(costoEnvioReal - cobrado).toFixed(2);
   const aviso = diff > 0
@@ -1144,7 +1166,8 @@ async function setTrackingId(firestoreId) {
     : diff < 0
     ? `El envío costó $${(-diff).toFixed(2)} menos de lo cobrado → se sumará a la ganancia.`
     : 'El costo del envío coincide con lo cobrado.';
-  if (!confirm(`¿Confirmar el pedido?\n\nNúmero: ${tid}\nLink: ${trackingUrl}\nCosto real del envío: $${costoEnvioReal.toFixed(2)}\n${aviso}\n\nEl cliente verá el número y al tocarlo abrirá el link.`)) return;
+  const tipoTxt = type === 'pico' ? 'PICO (interno)' : 'Boxful';
+  if (!confirm(`¿Confirmar el pedido?\n\nTipo: ${tipoTxt}\nNúmero: ${tid}\n${type === 'boxful' ? 'Link: ' + trackingUrl + '\n' : ''}Costo real del envío: $${costoEnvioReal.toFixed(2)}\n${aviso}\n\nSe enviará un correo al cliente con el rastreo.`)) return;
 
   try {
     const fresh = (await db.collection('pedidos').doc(firestoreId).get()).data() || {};
@@ -1159,15 +1182,22 @@ async function setTrackingId(firestoreId) {
     const registrarEnvio = (!yaRegistrado && envioRealNum > 0);
     if (registrarEnvio) pedFlags.costoEnvioRegistrado = true;
 
+    const picoNow = Date.now();
     const batch = db.batch();
     batch.update(db.collection('pedidos').doc(firestoreId), {
       trackingId: tid,
       trackingUrl,
+      trackingProvider: type,
       costoEnvioReal: envioRealNum,
       status: 'confirmado',
       confirmedAt: firebase.firestore.FieldValue.serverTimestamp(),
       // El costo real ya quedó contabilizado → no se vuelve a sumar al entregar.
       costoEnvioRegistrado: true,
+      ...(type === 'pico' ? {
+        picoTrackingStatus: 'preparando',
+        picoTrackingUpdatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        picoTrackingHistory: [{ status: 'preparando', at: picoNow }]
+      } : {}),
       ...pedFlags
     });
     // Envío real → 'costosEnvio' + 'costosPedidos' (NO 'costos' principal).
@@ -1180,12 +1210,29 @@ async function setTrackingId(firestoreId) {
     await batch.commit();
     if (o) {
       o.trackingId = tid; o.trackingUrl = trackingUrl;
+      o.trackingProvider = type;
       o.costoEnvioReal = envioRealNum; o.status = 'confirmado';
       o.costoEnvioRegistrado = true;
+      if (type === 'pico') {
+        o.picoTrackingStatus = 'preparando';
+        o.picoTrackingHistory = [{ status: 'preparando', at: picoNow }];
+      }
+    }
+    if (type === 'pico' && typeof createPicoTrackingDoc === 'function') {
+      await createPicoTrackingDoc(firestoreId, { ...(o || fresh), code: tid, trackingId: tid, trackingProvider: 'pico' });
     }
     closeModal('orderDetailModal');
     refreshAdminAfterChange();
     showToast('Pedido confirmado — envío real registrado');
+    const mailPayload = { ...(o || fresh), email: (o && o.email) || fresh.email, name: (o && o.name) || fresh.name, code: (o && o.code) || fresh.code, trackingId: tid, trackingUrl, trackingProvider: type, picoTrackingStatus: type === 'pico' ? 'preparando' : undefined };
+    if (typeof sendTrackingAssignedEmail === 'function') {
+      try {
+        await sendTrackingAssignedEmail(firestoreId, mailPayload);
+      } catch (mailErr) {
+        console.warn('Correo de rastreo:', mailErr);
+        showToast('Pedido confirmado. El correo de rastreo no se encoló — envialo desde el detalle.');
+      }
+    }
   } catch (err) {
     showToast('Error: ' + err.message);
   }
@@ -1274,18 +1321,35 @@ function showOrderDetail(firestoreId) {
                    placeholder="Ej. 4.50" value="${o.costoEnvioReal != null ? o.costoEnvioReal : ''}"
                    autocomplete="off">
           </div>
-          <label class="odetail-track-label" style="margin-top:12px">Link de rastreo</label>
-          <div class="odetail-track-row">
-            <input id="trackingUrlInput" type="url" placeholder="https://rastreo.ejemplo.com/..." autocomplete="off">
+          <label class="odetail-track-label" style="margin-top:12px">Tipo de rastreo</label>
+          <div class="track-type-seg">
+            <button type="button" class="track-type-opt active" data-type="boxful" onclick="selectTrackingType('boxful')">
+              <strong>Boxful</strong><span>Link externo del courier</span>
+            </button>
+            <button type="button" class="track-type-opt" data-type="pico" onclick="selectTrackingType('pico')">
+              <strong>PICO</strong><span>Seguimiento interno</span>
+            </button>
           </div>
-          <label class="odetail-track-label" style="margin-top:12px">Número de rastreo</label>
-          <div class="odetail-track-row">
-            <input id="trackingInput" type="text" placeholder="Ej. PICO-123456" autocomplete="off">
-            <button class="odetail-confirm-btn" onclick="setTrackingId('${o.firestoreId}')">Confirmar pedido</button>
+          <div id="trackBoxfulFields">
+            <label class="odetail-track-label" style="margin-top:12px">Link de rastreo</label>
+            <div class="odetail-track-row">
+              <input id="trackingUrlInput" type="url" placeholder="https://rastreo.ejemplo.com/..." autocomplete="off">
+            </div>
+            <label class="odetail-track-label" style="margin-top:12px">Número de rastreo</label>
+            <div class="odetail-track-row">
+              <input id="trackingInput" type="text" placeholder="Ej. BF-123456" autocomplete="off">
+            </div>
           </div>
-          <p class="odetail-track-hint">El cliente pagó <b>$${(o.envioCosto || 0).toFixed(2)}</b> de envío (se suma a <b>ventas</b> de CDB).
-          Al confirmar, el <b>costo real</b> del envío se registra en <b>costos</b> de CDB en este momento.
-          La ganancia neta del envío = lo cobrado − el costo real. El pedido pasa a <b>Confirmado</b> y el cliente verá el <b>número</b>; al tocarlo abrirá el <b>link</b>.</p>
+          <div id="trackPicoFields" hidden>
+            <label class="odetail-track-label" style="margin-top:12px">Número de rastreo</label>
+            <div class="odetail-track-row">
+              <input id="trackingPicoInput" type="text" value="${_pdEsc(o.code || '')}" readonly>
+            </div>
+            <p class="odetail-track-hint">El tracking usa el mismo ID del pedido. Actualizás el estado en Rastreos PICO.</p>
+          </div>
+          <button class="odetail-confirm-btn" style="width:100%;margin-top:12px" onclick="setTrackingId('${o.firestoreId}')">Confirmar pedido</button>
+          <p class="odetail-track-hint">El cliente pagó <b>$${(o.envioCosto || 0).toFixed(2)}</b> de envío.
+          Al confirmar, el costo real se registra y el pedido pasa a <b>Confirmado</b>. Se envía correo al cliente con el rastreo.</p>
         </div>`;
       }
     } else if (o.status === 'confirmado') {
@@ -1300,15 +1364,24 @@ function showOrderDetail(firestoreId) {
       const urlHint = tUrl
         ? `<div class="odetail-track-hint" style="margin-top:0;margin-bottom:8px">Link: <a href="${(typeof _pdEsc === 'function' ? _pdEsc(tUrl) : tUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--b600);word-break:break-all">${(typeof _pdEsc === 'function' ? _pdEsc(tUrl) : tUrl)}</a></div>`
         : '';
+      const prov = o.trackingProvider === 'pico' ? 'PICO' : (o.trackingProvider === 'boxful' ? 'Boxful' : '');
+      const picoStatusHint = o.trackingProvider === 'pico'
+        ? `<div class="odetail-track-hint" style="margin-top:0;margin-bottom:8px">Estado PICO: <b>${(typeof picoTrackLabel === 'function') ? picoTrackLabel(o.picoTrackingStatus || 'preparando') : (o.picoTrackingStatus || 'preparando')}</b></div>`
+        : '';
+      const mailTrackRow = (typeof picoAdminMailRow === 'function')
+        ? picoAdminMailRow('Correo de rastreo', o.mailTrackingSent === true, `resendTrackingAssignedEmail('${o.firestoreId}')`)
+        : '';
       accionBlock = `
         <div class="odetail-track-box confirmed">
-          <div class="odetail-track-label">ID de rastreo asignado</div>
+          <div class="odetail-track-label">ID de rastreo asignado${prov ? ' · ' + prov : ''}</div>
           <div class="odetail-track-id">
             ${tidHtml}
             <button class="copy-btn" title="Copiar número" aria-label="Copiar número" onclick="copyToClipboard('${(o.trackingId||'').replace(/'/g,"\\'")}', this)">${COPY_BTN_ICON}</button>
           </div>
           ${urlHint}
+          ${picoStatusHint}
           ${envioRealTxt}
+          ${mailTrackRow}
           <button class="odetail-deliver-btn" onclick="adminMarkDelivered('${o.firestoreId}')">Marcar como entregado</button>
         </div>`;
     } else if (o.status === 'delivered' || o.status === 'sold') {
@@ -1322,11 +1395,19 @@ function showOrderDetail(firestoreId) {
       const ratingHtml = (o.rating && (o.rating.product || o.rating.shipping))
         ? `<div class="odetail-track-hint" style="margin-top:10px;margin-bottom:0">Calificación del cliente · Producto <b>${o.rating.product || '—'}/5</b> · Envío <b>${o.rating.shipping || '—'}/5</b></div>`
         : `<div class="odetail-track-hint" style="margin-top:10px;margin-bottom:0">Sin calificación del cliente todavía.</div>`;
+      const mailDelivRow = (typeof picoAdminMailRow === 'function')
+        ? picoAdminMailRow('Correo para calificar', o.mailDeliveredSent === true, `resendDeliveredRateEmail('${o.firestoreId}')`)
+        : '';
+      const mailTrackRowD = (typeof picoAdminMailRow === 'function' && o.trackingId)
+        ? picoAdminMailRow('Correo de rastreo', o.mailTrackingSent === true, `resendTrackingAssignedEmail('${o.firestoreId}')`)
+        : '';
       accionBlock = `
         <div class="odetail-track-box confirmed">
           <div class="odetail-track-label">Entregado</div>
           ${tidHtmlD}
           ${ratingHtml}
+          ${mailTrackRowD}
+          ${mailDelivRow}
         </div>`;
     }
 

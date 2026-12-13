@@ -82,6 +82,30 @@
       </div>
     </div>
 
+    <!-- ── RASTREOS PICO ── -->
+    <div class="atable-wrap" style="margin-bottom:24px">
+      <div class="atable-hd" style="align-items:flex-start;flex-direction:column;gap:6px">
+        <h3>Rastreos PICO</h3>
+        <p style="font-size:.8rem;color:var(--g400);margin:0">Envíos con tracking interno. Estados: Preparando → Recogiendo → En camino → Entregado. Al entregar se borra el doc de tracking en Firestore.</p>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Tracking / Pedido</th>
+              <th>Cliente</th>
+              <th>Estado</th>
+              <th>Actualizar</th>
+            </tr>
+          </thead>
+          <tbody id="adminPicoTrackBody">
+            <tr><td colspan="4" style="text-align:center;padding:24px;color:var(--g300)">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="padding:10px 20px 16px;font-size:.78rem;color:var(--g500)">En tránsito: <b id="picoTrackCount">0</b></div>
+    </div>
+
     <!-- ── CALIFICACIONES DE ENVÍOS A DOMICILIO ── -->
     <div class="atable-wrap" style="margin-bottom:24px">
       <div class="atable-hd" style="align-items:flex-start;flex-direction:column;gap:6px">
@@ -201,6 +225,7 @@
 <script src="/js/shipping-map.js"></script>
 <script src="/js/cart.js"></script>
 <script src="/js/orders.js"></script>
+<script src="/js/pico-tracking.js"></script>
 <script src="/js/catalog.js"></script>
 <script src="/js/profile.js"></script>
 <script src="/js/utils.js"></script>

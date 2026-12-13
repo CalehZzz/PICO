@@ -7,12 +7,13 @@
 // ═══════════════════════════════════════════════════
 // Mapa de páginas → archivos HTML (estructura multipágina).
 const PAGE_URLS = {
-  catalog:    '/',
-  myOrders:   '/mis-pedidos/',
-  adminPanel: '/admin/',
-  profile:    '/perfil/',
-  stampCards: '/mis-tarjetas/',
-  juego:      '/juego/'
+  catalog:     '/',
+  myOrders:    '/mis-pedidos/',
+  adminPanel:  '/admin/',
+  profile:     '/perfil/',
+  stampCards:  '/mis-tarjetas/',
+  juego:       '/juego/',
+  seguimiento: '/seguimiento/'
 };
 
 // Normaliza una ruta para comparar (quita index.html y barras finales).
@@ -85,6 +86,9 @@ function initPageAfterAuth() {
   const page = document.body.dataset.page;
   if (page === 'myOrders') {
     renderMyOrders();
+    if (typeof maybeOpenRateFromQuery === 'function') maybeOpenRateFromQuery();
+  } else if (page === 'seguimiento') {
+    if (typeof initPicoSeguimientoPage === 'function') initPicoSeguimientoPage();
   } else if (page === 'profile') {
     if (currentUser) {
       renderProfile();

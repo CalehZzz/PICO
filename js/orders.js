@@ -50,12 +50,18 @@ function _trackEsc(str) {
 function orderTrackingBlock(o) {
   if (o.tipoEntrega !== 'domicilio' || !o.trackingId) return '';
   const idEsc = _trackEsc(o.trackingId);
-  const url = normalizeTrackingUrl(o.trackingUrl);
+  const url = (typeof picoCustomerTrackingUrl === 'function')
+    ? picoCustomerTrackingUrl(o)
+    : normalizeTrackingUrl(o.trackingUrl);
   const idHtml = url
     ? `<a class="tracking-id-link" href="${_trackEsc(url)}" target="_blank" rel="noopener noreferrer">${idEsc}</a>`
     : `<span class="tracking-id-text">${idEsc}</span>`;
+  const picoLine = (o.trackingProvider === 'pico' && o.status === 'confirmado')
+    ? `<div style="margin-top:4px;font-size:.78rem;color:var(--g500)">Estado: <b>${(typeof picoTrackLabel === 'function') ? picoTrackLabel(o.picoTrackingStatus || 'preparando') : 'Preparando'}</b></div>`
+    : '';
   return `<div class="order-tracking-block">
       <b>ID de rastreo:</b> ${idHtml}
+      ${picoLine}
     </div>`;
 }
 // Línea de envío dentro del desglose (solo domicilio).
