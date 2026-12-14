@@ -7,7 +7,7 @@
 // ═══════════════════════════════════════════════════
 const firebaseConfig = {
   apiKey: "AIzaSyBrcUAuy-X43Rq8i_RJ7VUy97siQ90_gqQ",
-  authDomain: "pico-6c040.firebaseapp.com",
+  authDomain: "auth.picosv.com",
   databaseURL: "https://pico-6c040-default-rtdb.firebaseio.com",
   projectId: "pico-6c040",
   storageBucket: "pico-6c040.firebasestorage.app",
