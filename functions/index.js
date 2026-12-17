@@ -13,6 +13,7 @@
 //     firebase functions:secrets:set WOMPI_APP_ID
 //     firebase functions:secrets:set WOMPI_API_SECRET
 //     firebase functions:secrets:set GEMINI_API_KEY   ← cotizador IA (texto + foto)
+//     firebase functions:secrets:set GITHUB_TOKEN     ← subida de fotos a imagenes/ (PAT fine-grained)
 // ════════════════════════════════════════════════════════════════
 
 const functions = require('firebase-functions');
@@ -2483,5 +2484,191 @@ exports.cotizarConIA = functions
       matches: matches.slice(0, 10),
       alternatives,
       contact: QUOTE_CONTACT
+    };
+  });
+
+
+// ════════════════════════════════════════════════════════════════
+//  SUBIDA DE FOTOS DE PRODUCTO → GitHub imagenes/
+//
+//  Callable admin-only: comprime el cliente (max ~2800 / q93) y envía
+//  base64. Aquí se sanitiza el nombre, se detecta colisión y se hace
+//  commit a CalehZzz/PICO/imagenes/<nombre>.jpeg vía Contents API.
+//
+//  Secreto: firebase functions:secrets:set GITHUB_TOKEN
+//    (PAT fine-grained: Contents Read/Write solo en CalehZzz/PICO)
+// ════════════════════════════════════════════════════════════════
+
+const GITHUB_IMG_SECRETS = ['GITHUB_TOKEN'];
+const GITHUB_IMG_OWNER = 'CalehZzz';
+const GITHUB_IMG_REPO = 'PICO';
+const GITHUB_IMG_BRANCH = 'main';
+const GITHUB_IMG_SITE = 'https://picosv.com';
+const GITHUB_IMG_MAX_BASE64 = 4.5e6; // ~3.3 MB binario; callable Gen1 ~10 MB
+const GITHUB_IMG_RESERVED = new Set(['holiday', '.gitkeep']);
+
+/** Basename seguro para imagenes/: Unicode OK (tildes/ñ), extensión .jpeg fija. */
+function sanitizeProductImageFilename(raw) {
+  let name = String(raw == null ? '' : raw).trim();
+  name = name.replace(/\\/g, '/');
+  const slash = name.lastIndexOf('/');
+  if (slash >= 0) name = name.slice(slash + 1);
+  name = name.replace(/^\.+/, '');
+  name = name.replace(/\.(jpe?g|png|webp|gif|heic|heif|bmp|tiff?)$/i, '');
+  name = name
+    .replace(/\s+/g, '-')
+    .replace(/[^\p{L}\p{N}_-]+/gu, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (!name || GITHUB_IMG_RESERVED.has(name.toLowerCase())) return '';
+  const basename = name.slice(0, 120) + '.jpeg';
+  if (basename.startsWith('.') || basename.includes('/') || basename.includes('\\')) return '';
+  return basename;
+}
+
+function productImagePublicUrl(filename) {
+  return `${GITHUB_IMG_SITE}/imagenes/${filename}`;
+}
+
+function githubContentsUrl(filename) {
+  const path = `imagenes/${filename}`;
+  const encoded = path.split('/').map(encodeURIComponent).join('/');
+  return `https://api.github.com/repos/${GITHUB_IMG_OWNER}/${GITHUB_IMG_REPO}/contents/${encoded}`;
+}
+
+function stripDataUrlBase64(input) {
+  const s = String(input || '');
+  const m = s.match(/^data:image\/[a-z0-9+.-]+;base64,(.+)$/i);
+  return m ? m[1] : s.replace(/\s+/g, '');
+}
+
+async function githubApi(method, url, body) {
+  const token = process.env.GITHUB_TOKEN || '';
+  if (!token) {
+    throw new functions.https.HttpsError(
+      'failed-precondition',
+      'Falta configurar GITHUB_TOKEN en Cloud Functions.'
+    );
+  }
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    Authorization: `Bearer ${token}`,
+    'X-GitHub-Api-Version': '2022-11-28',
+    'User-Agent': 'PICO-uploadProductImage'
+  };
+  const opts = { method, headers };
+  if (body != null) {
+    headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(url, opts);
+  const text = await res.text();
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch (_) { json = { message: text }; }
+  return { status: res.status, json };
+}
+
+exports.uploadProductImage = functions
+  .runWith({ secrets: GITHUB_IMG_SECRETS, timeoutSeconds: 60, memory: '512MB' })
+  .https.onCall(async (data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError('unauthenticated', 'Debes iniciar sesión.');
+    }
+    if (context.auth.token.admin !== true) {
+      throw new functions.https.HttpsError('permission-denied', 'Solo administradores.');
+    }
+
+    const filename = sanitizeProductImageFilename(data && data.filename);
+    if (!filename) {
+      throw new functions.https.HttpsError(
+        'invalid-argument',
+        'Nombre de archivo inválido. Usa letras, números, guiones o tildes; extensión .jpeg.'
+      );
+    }
+
+    const imageBase64 = stripDataUrlBase64(data && data.imageBase64);
+    if (!imageBase64 || imageBase64.length < 32) {
+      throw new functions.https.HttpsError('invalid-argument', 'Falta la imagen.');
+    }
+    if (imageBase64.length > GITHUB_IMG_MAX_BASE64) {
+      throw new functions.https.HttpsError(
+        'invalid-argument',
+        'La imagen es muy pesada. Comprime un poco más e inténtalo de nuevo.'
+      );
+    }
+    // Validación mínima: base64 decodificable
+    try {
+      const buf = Buffer.from(imageBase64, 'base64');
+      if (!buf.length) throw new Error('empty');
+    } catch (_) {
+      throw new functions.https.HttpsError('invalid-argument', 'Imagen base64 inválida.');
+    }
+
+    const overwrite = !!(data && data.overwrite === true);
+    const clientSha = data && data.sha ? String(data.sha) : '';
+    const url = githubContentsUrl(filename);
+    const publicUrl = productImagePublicUrl(filename);
+
+    const existing = await githubApi('GET', `${url}?ref=${encodeURIComponent(GITHUB_IMG_BRANCH)}`);
+    if (existing.status === 200 && existing.json && existing.json.sha) {
+      if (!overwrite) {
+        return {
+          ok: false,
+          conflict: true,
+          filename,
+          existingUrl: publicUrl,
+          sha: existing.json.sha
+        };
+      }
+    } else if (existing.status !== 404) {
+      const msg = (existing.json && existing.json.message) || `GitHub GET ${existing.status}`;
+      throw new functions.https.HttpsError('internal', `No se pudo verificar el archivo: ${msg}`);
+    }
+
+    const shaForPut = overwrite
+      ? (clientSha || (existing.status === 200 && existing.json && existing.json.sha) || '')
+      : '';
+    if (overwrite && !shaForPut) {
+      throw new functions.https.HttpsError(
+        'failed-precondition',
+        'Para reemplazar falta el sha del archivo existente. Vuelve a intentar.'
+      );
+    }
+
+    const commitMsg = overwrite
+      ? `chore: reemplazar foto ${filename}`
+      : `chore: agregar foto ${filename}`;
+
+    const putBody = {
+      message: commitMsg,
+      content: imageBase64,
+      branch: GITHUB_IMG_BRANCH
+    };
+    if (shaForPut) putBody.sha = shaForPut;
+
+    const put = await githubApi('PUT', url, putBody);
+    if (put.status === 409 || put.status === 422) {
+      throw new functions.https.HttpsError(
+        'aborted',
+        'El archivo cambió en GitHub. Elige otro nombre o vuelve a confirmar el reemplazo.'
+      );
+    }
+    if (put.status !== 200 && put.status !== 201) {
+      const msg = (put.json && put.json.message) || `GitHub PUT ${put.status}`;
+      throw new functions.https.HttpsError('internal', `No se pudo subir la foto: ${msg}`);
+    }
+
+    const newSha = put.json && put.json.content && put.json.content.sha
+      ? put.json.content.sha
+      : (put.json && put.json.commit && put.json.commit.sha) || '';
+
+    return {
+      ok: true,
+      conflict: false,
+      filename,
+      path: `imagenes/${filename}`,
+      url: publicUrl,
+      sha: newSha,
+      overwritten: !!overwrite && !!shaForPut
     };
   });
