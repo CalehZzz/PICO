@@ -48,7 +48,7 @@ function getShippingProgress(subtotal) {
   };
 }
 
-// Pagos con tarjeta vía Wompi El Salvador (Enlace de Pago · la tarjeta se ingresa en Wompi).
+// Pagos online vía Wompi El Salvador (Enlace de Pago · tarjeta o Bitcoin en Wompi).
 // Disponible en domicilio y en retiro en sucursal. Cloud Function: 'crearEnlaceWompi'.
 
 // ═══════════════════════════════════════════════════
@@ -321,7 +321,7 @@ function sendOrderEmail(orderId, d, opts) {
         ${d.envio.referencia ? `<tr><td style="padding:4px 0;color:#64748b">Referencia</td><td style="padding:4px 0;font-weight:600">${d.envio.referencia}</td></tr>` : ''}
         ${d.envio.indicaciones ? `<tr><td style="padding:4px 0;color:#64748b">Indicaciones</td><td style="padding:4px 0;font-weight:600">${d.envio.indicaciones}</td></tr>` : ''}
         ${(d.envio.lat != null && d.envio.lng != null) ? `<tr><td style="padding:4px 0;color:#64748b">Pin mapa</td><td style="padding:4px 0;font-weight:600">${d.envio.lat}, ${d.envio.lng}${d.envio.mapsUrl ? ` · <a href="${d.envio.mapsUrl}" target="_blank" rel="noopener">Ver en Maps</a>` : ''}</td></tr>` : ''}` : ''}
-        ${d.metodoPago ? `<tr><td style="padding:4px 0;color:#64748b">Método de pago</td><td style="padding:4px 0;font-weight:600">${d.metodoPago === 'tarjeta' ? 'Tarjeta' : 'Efectivo'}</td></tr>` : ''}
+        ${d.metodoPago ? `<tr><td style="padding:4px 0;color:#64748b">Método de pago</td><td style="padding:4px 0;font-weight:600">${d.metodoPago === 'tarjeta' ? 'Tarjeta / Bitcoin' : 'Efectivo'}</td></tr>` : ''}
         ${d.email ? `<tr><td style="padding:4px 0;color:#64748b">Correo cliente</td><td style="padding:4px 0;font-weight:600">${d.email}</td></tr>` : ''}
       </table>
       <table style="width:100%;border-collapse:collapse;font-size:14px">
@@ -1566,7 +1566,7 @@ async function placeOrder() {
         }
       } catch (e) {
         console.error('Wompi checkout:', e);
-        showToast((e && e.message ? e.message : 'No se pudo iniciar el pago con tarjeta.') + ' Tu pedido quedó pendiente.');
+        showToast((e && e.message ? e.message : 'No se pudo iniciar el pago en Wompi.') + ' Tu pedido quedó pendiente.');
         openModal('successModal');
       }
     } else {
@@ -1587,12 +1587,12 @@ async function placeOrder() {
 }
 
 // ════════════════════════════════════════════════════════════════
-//  PAGO CON TARJETA · WOMPI EL SALVADOR (Enlace de Pago)
+//  PAGO ONLINE · WOMPI EL SALVADOR (Enlace de Pago)
 // ════════════════════════════════════════════════════════════════
 // La Cloud Function 'crearEnlaceWompi' crea un enlace de pago y devuelve la
-// URL de la pantalla de pago alojada por Wompi. El cliente ingresa su tarjeta
-// EN WOMPI (nunca en PICO). La confirmación del pago es 100% del lado servidor
-// (webhook + verificación), nunca se confía en el cliente.
+// URL de la pantalla de pago alojada por Wompi. El cliente elige tarjeta o
+// Bitcoin EN WOMPI (nunca en PICO). La confirmación del pago es 100% del
+// lado servidor (webhook + verificación), nunca se confía en el cliente.
 
 // ── Pantalla de carga a pantalla completa mientras se inicia el pago ──
 function showWompiLoadingOverlay() {
@@ -1611,7 +1611,7 @@ function showWompiLoadingOverlay() {
     <div style="width:62px;height:62px;border:5px solid rgba(255,255,255,.22);border-top-color:#fff;border-radius:50%;animation:wompiSpin .8s linear infinite"></div>
     <div style="color:#fff;font-family:inherit">
       <div style="font-size:1.18rem;font-weight:800;letter-spacing:.2px">Procesando pago en Wompi…</div>
-      <div style="font-size:.92rem;opacity:.82;margin-top:7px;max-width:340px;line-height:1.45">Te estamos redirigiendo a la pasarela segura de pago. No cierres ni recargues esta ventana.</div>
+      <div style="font-size:.92rem;opacity:.82;margin-top:7px;max-width:340px;line-height:1.45">Te estamos redirigiendo a Wompi para pagar con tarjeta o Bitcoin. No cierres ni recargues esta ventana.</div>
     </div>`;
   document.body.appendChild(ov);
 }

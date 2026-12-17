@@ -1265,7 +1265,7 @@ function showOrderDetail(firestoreId) {
   if (isDomicilio) {
     const e = o.envio || {};
     const credUsed = Number(o.creditsUsed) || 0;
-    let pagoLabel = o.metodoPago === 'tarjeta' ? 'Tarjeta'
+    let pagoLabel = o.metodoPago === 'tarjeta' ? 'Tarjeta / Bitcoin'
                   : (o.metodoPago === 'efectivo' ? 'Efectivo' : '—');
     if (credUsed > 0 && o.creditsFullyPaid) pagoLabel = 'Créditos PICO (100%)';
     else if (credUsed > 0) pagoLabel = `Créditos $${credUsed.toFixed(2)} + ` + pagoLabel;
@@ -1453,7 +1453,7 @@ function showOrderDetail(firestoreId) {
   let pickupPayBlock = '';
   if (!isDomicilio && o.metodoPago) {
     const credUsed = Number(o.creditsUsed) || 0;
-    let pagoLabel = o.metodoPago === 'tarjeta' ? 'Tarjeta'
+    let pagoLabel = o.metodoPago === 'tarjeta' ? 'Tarjeta / Bitcoin'
                   : (o.metodoPago === 'efectivo' ? 'Efectivo' : '—');
     if (credUsed > 0 && o.creditsFullyPaid) pagoLabel = 'Créditos PICO (100%)';
     else if (credUsed > 0) pagoLabel = `Créditos $${credUsed.toFixed(2)} + ` + pagoLabel;

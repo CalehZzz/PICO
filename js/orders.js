@@ -299,7 +299,7 @@ function _renderMyOrdersList(el, myOrders) {
     const payPending   = o.metodoPago === 'tarjeta'
       && o.paymentStatus === 'pending'
       && !o.creditsFullyPaid;
-    const payLabel = o.metodoPago === 'tarjeta' ? 'Tarjeta'
+    const payLabel = o.metodoPago === 'tarjeta' ? 'Tarjeta / Bitcoin'
                    : o.metodoPago === 'efectivo' ? 'Efectivo' : null;
     return `
     <div class="ocard" ${isCancelled ? 'style="opacity:.65;border-color:#fca5a5"' : ''}>
