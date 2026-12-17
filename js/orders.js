@@ -296,7 +296,8 @@ function _renderMyOrdersList(el, myOrders) {
     // El cliente NO puede cancelar pedidos a domicilio (solo el admin).
     const canCancel    = isPending && o.tipoEntrega !== 'domicilio';
     const badge        = orderStatusBadge(o);
-    const payPending   = o.metodoPago === 'tarjeta'
+    const payPending   = !isCancelled
+      && o.metodoPago === 'tarjeta'
       && o.paymentStatus === 'pending'
       && !o.creditsFullyPaid;
     const payLabel = o.metodoPago === 'tarjeta' ? 'Tarjeta / Bitcoin'

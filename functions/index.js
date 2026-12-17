@@ -180,9 +180,15 @@ function isAlreadyExists(err) {
   return msg.indexOf('ALREADY_EXISTS') !== -1 || msg.indexOf('already exists') !== -1;
 }
 
+/** Pedido cancelado (acepta spelling US/UK). */
+function pedidoCancelado(o) {
+  const s = String((o && o.status) || '').toLowerCase();
+  return s === 'cancelled' || s === 'canceled';
+}
+
 /** Efectivo y créditos avisan al crear. Tarjeta: solo cuando el pago ya quedó. */
 function orderShouldNotify(o) {
-  if (!o || o.status === 'cancelled') return false;
+  if (!o || pedidoCancelado(o)) return false;
   if (o.metodoPago === 'tarjeta') {
     if (o.paymentStatus === 'paid' || o.paymentStatus === 'credits' || o.creditsFullyPaid === true) return true;
     if (typeof o.totalConEnvio === 'number' && o.totalConEnvio <= 0) return true;
@@ -456,6 +462,10 @@ async function recordCardPaymentStats(orderId, wompiTxId) {
       console.log('Pedido ya tenía estadísticas registradas, se omite:', orderId);
       return;
     }
+    if (pedidoCancelado(o)) {
+      console.warn('Pedido cancelado: no se registra pago Wompi:', orderId);
+      return;
+    }
     if (o.metodoPago !== 'tarjeta') {
       console.log('Pedido no es de tarjeta, se omite:', orderId);
       return;
@@ -612,6 +622,9 @@ exports.crearEnlaceWompi = functions
     const o = snap.data();
     if (o.userId && o.userId !== uid) {
       throw new functions.https.HttpsError('permission-denied', 'Este pedido no es tuyo.');
+    }
+    if (pedidoCancelado(o)) {
+      throw new functions.https.HttpsError('failed-precondition', 'Este pedido está cancelado y no se puede pagar.');
     }
     if (o.metodoPago !== 'tarjeta') {
       throw new functions.https.HttpsError('failed-precondition', 'El pedido no es de tarjeta.');
@@ -897,6 +910,10 @@ exports.confirmWompiOnAck = functions
 
     if (after.metodoPago !== 'tarjeta') return null;
     if (after.paymentReturnAck !== true) return null;
+    if (pedidoCancelado(after)) {
+      console.warn('confirmWompiOnAck: pedido cancelado, se omite:', orderId);
+      return null;
+    }
     // El pago ya quedó registrado, pero el aviso a soporte se perdió: reintentar.
     if (after.paymentStatus === 'paid' || after.statsRecorded === true) {
       if (after.mailNotifySent !== true) {
