@@ -1,8 +1,8 @@
 // ════════════════════════════════════════════════════════════════
 // PICO · Cloud Functions  ·  PASARELA: WOMPI EL SALVADOR
 //
-//  Objetivo: cuando un pedido con TARJETA se paga vía Wompi (domicilio o retiro),
-//  registrar las estadísticas de venta + comisión Wompi (3.5%).
+//  Objetivo: cuando un pedido online (tarjeta o Bitcoin en Wompi) se paga
+//  (domicilio o retiro), registrar estadísticas + comisión Wompi (3.5%).
 //
 //  Flujo:
 //   1) crearEnlaceWompi (callable) → URL de pago alojada por Wompi
@@ -219,10 +219,10 @@ async function ensureOrderNotifyEmail(orderId) {
 
   const cardPaid = o.metodoPago === 'tarjeta' && o.paymentStatus === 'paid';
   const creditsPaid = o.paymentStatus === 'credits' || o.creditsFullyPaid === true;
-  const pagoLabel = cardPaid ? 'Tarjeta (pagado)'
+  const pagoLabel = cardPaid ? 'Tarjeta / Bitcoin (pagado)'
     : (creditsPaid ? 'Créditos PICO' : (o.metodoPago === 'efectivo' ? 'Efectivo' : (o.metodoPago || '')));
   const headline = cardPaid ? 'Pedido pagado' : 'Nuevo pedido';
-  const subline = cardPaid ? ' · pago con tarjeta confirmado' : '';
+  const subline = cardPaid ? ' · pago online (Wompi) confirmado' : '';
 
   const extraPinesMail = round2(Math.max(0, Number(o.extraPines) || 0));
   const productsPlusExtra = orderChargeBeforeShip(o);
@@ -776,7 +776,9 @@ exports.crearEnlaceWompi = functions
         permitirTarjetaCreditoDebido: true,
         permitirPagoConPuntoAgricola: false,
         permitirPagoEnCuotasAgricola: false,
-        permitirPagoEnBitcoin: false,
+        // Bitcoin en la misma pantalla Wompi (tarjeta sigue disponible).
+        // Requiere que el aplicativo Wompi tenga BTC habilitado en el panel.
+        permitirPagoEnBitcoin: true,
         permitePagoQuickPay: false
       },
       configuracion: {
