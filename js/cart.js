@@ -1625,6 +1625,19 @@ async function startWompiCheckout(orderId) {
   if (!currentUser || !currentUser.uid) throw new Error('No hay sesión activa');
   showWompiLoadingOverlay();
   try {
+    // Defensa en cliente: no abrir Wompi si el pedido ya está cancelado.
+    // La Cloud Function vuelve a validar (autoritativo).
+    try {
+      const snap = await db.collection('pedidos').doc(String(orderId)).get();
+      const st = String((snap.exists && snap.data() && snap.data().status) || '').toLowerCase();
+      if (st === 'cancelled' || st === 'canceled') {
+        hideWompiLoadingOverlay();
+        throw new Error('Este pedido está cancelado y no se puede pagar.');
+      }
+    } catch (pre) {
+      if (pre && /cancelad/i.test(String(pre.message || ''))) throw pre;
+      // Si falla la lectura, seguimos: el servidor rechaza igual.
+    }
     const fn = firebase.functions().httpsCallable('crearEnlaceWompi');
     const res = await fn({ orderId, origin: location.origin });
     const data = (res && res.data) || {};
