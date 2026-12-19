@@ -883,6 +883,11 @@ function selectProductColor(colorId) {
   _fillProductDetailModal(p, null, { animate: false });
 }
 
+/** Aviso discreto junto al selector de color. */
+function _pdColorStockNoteHtml() {
+  return '<p class="pd-color-note">Los colores dependen de las existencias. Si un color no está disponible, no estamos obligados a suministrar ese mismo color.</p>';
+}
+
 /** Picker de colores desde groupColors (producto raíz, stock compartido). */
 function _renderEmbeddedColorPicker(p, selectedColorId) {
   const colors = p && p.groupColors || [];
@@ -904,6 +909,7 @@ function _renderEmbeddedColorPicker(p, selectedColorId) {
   return `<div class="pd-variant-block">` +
     `<div class="pd-variant-label">Color</div>` +
     `<div class="pd-variant-options pd-variant-color">${chips}</div>` +
+    _pdColorStockNoteHtml() +
   `</div>`;
 }
 
@@ -937,6 +943,7 @@ function _renderVariantPicker(g, selectedId) {
   return `<div class="pd-variant-block">` +
     `<div class="pd-variant-label">${label}</div>` +
     `<div class="pd-variant-options pd-variant-${kind}">${chips}</div>` +
+    (kind === 'color' ? _pdColorStockNoteHtml() : '') +
   `</div>`;
 }
 

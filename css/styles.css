@@ -1085,6 +1085,7 @@ body.discount-mode .qspin-btn:hover{background:rgba(255,138,128,.14)}
 .pd-variant-label{font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.1em;
   color:var(--g400);margin-bottom:8px}
 .pd-variant-options{display:flex;flex-wrap:wrap;gap:8px}
+.pd-color-note{margin:10px 0 0;font-size:.72rem;line-height:1.45;color:var(--g400);font-weight:500}
 .pd-chip{appearance:none;border:1.5px solid rgba(17,24,39,.12);background:#fff;color:var(--g800);
   font-family:var(--font);font-size:.8rem;font-weight:700;letter-spacing:-.01em;
   padding:8px 12px;border-radius:12px;cursor:pointer;transition:border-color .18s var(--ease),background .18s var(--ease),transform .18s var(--ease)}
