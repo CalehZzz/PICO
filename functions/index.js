@@ -1427,8 +1427,9 @@ exports.crearPedido = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError('invalid-argument', 'El carrito está vacío.');
   }
 
-  // Agregar necesidad de stock por producto raíz (colores comparten stock).
+  // Necesidad de stock por producto raíz, y por color cuando el doc trae stock por color.
   const needById = {};
+  const needByColor = {};
   for (const it of rawItems) {
     const id = String((it && it.id) || '');
     const qty = Math.max(0, parseInt(it && it.qty, 10) || 0);
@@ -1436,8 +1437,23 @@ exports.crearPedido = functions.https.onCall(async (data, context) => {
       throw new functions.https.HttpsError('invalid-argument', 'Hay un producto inválido en el carrito.');
     }
     needById[id] = (needById[id] || 0) + qty;
+    const colorId = it && it.colorId ? String(it.colorId) : '';
+    if (colorId) {
+      const key = id + '::' + colorId;
+      needByColor[key] = (needByColor[key] || 0) + qty;
+    }
   }
   const productIds = Object.keys(needById);
+
+  function colorEntryId(c, i) {
+    if (c && c.id != null && String(c.id).trim()) return String(c.id).trim();
+    const label = c && (c.label || c.color) ? String(c.label || c.color) : '';
+    return 'c' + i + '_' + label.toLowerCase().replace(/\s+/g, '-');
+  }
+  function productHasColorStock(pdata) {
+    const cols = Array.isArray(pdata && pdata.groupColors) ? pdata.groupColors : [];
+    return cols.some(c => c && c.stock !== undefined && c.stock !== null && c.stock !== '' && isFinite(Number(c.stock)));
+  }
 
   const disc = payload.discount && typeof payload.discount === 'object' ? payload.discount : {};
   const orderPct = Math.max(0, Math.min(100, Number(disc.discountPct) || 0));
@@ -1486,7 +1502,31 @@ exports.crearPedido = functions.https.onCall(async (data, context) => {
       const pdata = snap.data() || {};
       const have = readStockServer(pdata);
       const need = needById[id] || 0;
-      if (have < need) {
+      if (productHasColorStock(pdata)) {
+        const cols = Array.isArray(pdata.groupColors) ? pdata.groupColors : [];
+        for (const key of Object.keys(needByColor)) {
+          if (key.indexOf(id + '::') !== 0) continue;
+          const colorId = key.slice(id.length + 2);
+          const idx = cols.findIndex((c, i) => colorEntryId(c, i) === colorId);
+          const col = idx >= 0 ? cols[idx] : null;
+          const colorHave = col && isFinite(Number(col.stock)) ? Math.max(0, Math.floor(Number(col.stock))) : 0;
+          const colorNeed = needByColor[key] || 0;
+          if (!col || col.enabled === false || colorHave < colorNeed) {
+            failCode = 'failed-precondition';
+            failMsg = 'STOCK_INSUFICIENTE:: No hay stock suficiente de "' +
+              (pdata.name || 'un producto') +
+              (col && col.label ? ' · ' + col.label : '') +
+              '" (disponible: ' + colorHave + ', solicitado: ' + colorNeed + ')';
+            return;
+          }
+        }
+        const colorLines = Object.keys(needByColor).some(k => k.indexOf(id + '::') === 0);
+        if (!colorLines) {
+          failCode = 'invalid-argument';
+          failMsg = 'Elige un color para "' + (pdata.name || 'un producto') + '".';
+          return;
+        }
+      } else if (have < need) {
         failCode = 'failed-precondition';
         failMsg = 'STOCK_INSUFICIENTE:: No hay stock suficiente de "' +
           (pdata.name || 'un producto') + '" (disponible: ' + have + ', solicitado: ' + need + ')';
@@ -1564,10 +1604,24 @@ exports.crearPedido = functions.https.onCall(async (data, context) => {
     }
 
     for (const id of productIds) {
-      tx.update(db.collection('productos').doc(id), {
+      const pdata = prodById[id] || {};
+      const patch = {
         stock: admin.firestore.FieldValue.increment(-(needById[id] || 0)),
         updatedAt: Date.now()
-      });
+      };
+      if (productHasColorStock(pdata)) {
+        const cols = (Array.isArray(pdata.groupColors) ? pdata.groupColors : []).map(c => Object.assign({}, c));
+        Object.keys(needByColor).forEach(key => {
+          if (key.indexOf(id + '::') !== 0) return;
+          const colorId = key.slice(id.length + 2);
+          const idx = cols.findIndex((c, i) => colorEntryId(c, i) === colorId);
+          if (idx < 0) return;
+          const cur = Number(cols[idx].stock);
+          cols[idx].stock = Math.max(0, (isFinite(cur) ? Math.floor(cur) : 0) - (needByColor[key] || 0));
+        });
+        patch.groupColors = cols;
+      }
+      tx.update(db.collection('productos').doc(id), patch);
     }
 
     const orderDoc = {

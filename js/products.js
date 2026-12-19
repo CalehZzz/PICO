@@ -47,7 +47,8 @@ function detectCatEmoji(name, desc) {
 }
 
 // Normaliza `groupColors` del inventario (colores en un solo documento).
-// Cada entrada: { id?, label, color (hex), imageUrl?, enabled }.
+// Cada entrada: { id?, label, color (hex), imageUrl?, enabled, stock? }.
+// stock numérico = existencias de ESE color. Ausente = stock compartido legado.
 function _normalizeGroupColors(raw) {
   if (!Array.isArray(raw)) return [];
   const out = [];
@@ -61,9 +62,42 @@ function _normalizeGroupColors(raw) {
     const id = (c.id != null && String(c.id).trim())
       ? String(c.id).trim()
       : ('c' + i + '_' + (label || color).toLowerCase().replace(/\s+/g, '-'));
-    out.push({ id, label: label || color, color: color || '#9ca3af', imageUrl, enabled });
+    const row = { id, label: label || color, color: color || '#9ca3af', imageUrl, enabled };
+    if (c.stock !== undefined && c.stock !== null && c.stock !== '') {
+      const n = Number(c.stock);
+      if (isFinite(n)) row.stock = Math.max(0, Math.floor(n));
+    }
+    out.push(row);
   });
   return out;
+}
+
+/** true si el producto ya tiene stock propio en al menos un color. */
+function productUsesColorStock(p) {
+  return !!(p && Array.isArray(p.groupColors) && p.groupColors.some(c => c && typeof c.stock === 'number'));
+}
+
+/** Stock usable de un color. Sin stock por color, cae al stock del producto (legado). */
+function colorStockOf(p, colorId) {
+  if (!p) return 0;
+  if (!productUsesColorStock(p)) {
+    return (typeof stockMap !== 'undefined' && stockMap[p.id] !== undefined) ? (stockMap[p.id] || 0) : (p.stock || 0);
+  }
+  const c = (p.groupColors || []).find(x => x && x.id === colorId);
+  if (!c || typeof c.stock !== 'number') return 0;
+  return c.stock;
+}
+
+/** Stock de tarjeta: suma de colores con stock propio, o el stock del producto. */
+function productCatalogStock(p) {
+  if (!p) return 0;
+  if (productUsesColorStock(p)) {
+    return (p.groupColors || []).reduce((sum, c) => {
+      if (!c || c.enabled === false) return sum;
+      return sum + (typeof c.stock === 'number' ? c.stock : 0);
+    }, 0);
+  }
+  return (typeof stockMap !== 'undefined' && stockMap[p.id] !== undefined) ? (stockMap[p.id] || 0) : (p.stock || 0);
 }
 
 /** Escala de la foto en la tarjeta del catálogo (50–200 %). Default 100 = llena el recuadro; >100 acerca/recorta. */
@@ -135,9 +169,10 @@ function applyRawProducts(rawProducts, opts) {
     // si no, se cae al detector automático (compatibilidad con productos viejos).
     const cat = (d.categoria && String(d.categoria).trim()) ? String(d.categoria).trim() : det.cat;
     const e   = det.e;
-    // Stock usable: solo productos.stock (Central).
-    let s = readProductStock(d);
+    // Stock usable: solo productos.stock (Central). Si hay stock por color, la
+    // tarjeta usa la suma de esos colores (el total del doc se mantiene igual).
     const groupColors = _normalizeGroupColors(d.groupColors);
+    let s = readProductStock(d);
     const groupId = (d.groupId && String(d.groupId).trim()) ? String(d.groupId).trim() : '';
     // Si trae groupColors, el color vive en este doc: no es variante multi-doc.
     const groupKind = groupColors.length
@@ -173,6 +208,8 @@ function applyRawProducts(rawProducts, opts) {
       // Solo importa cuando tienePines === true. true = ya vienen soldados.
       pinesSoldados: d.pinesSoldados === true
     };
+    if (productUsesColorStock(p)) s = productCatalogStock(p);
+    p.stock = s;
     products.push(p);
     stockMap[d.id] = s;
 
@@ -242,13 +279,17 @@ function _productsDataSig(rawProducts) {
     const ts = updatedAtToMs(d.updatedAt);
     if (ts > maxTs) maxTs = ts;
     const scale = normalizeImageScale(d.imageScale);
-    const stock = readProductStock(d);
+    const cols = _normalizeGroupColors(d.groupColors);
+    const stock = cols.some(c => typeof c.stock === 'number')
+      ? cols.reduce((sum, c) => sum + ((c.enabled !== false && typeof c.stock === 'number') ? c.stock : 0), 0)
+      : readProductStock(d);
+    const colorSig = cols.map(c => (c.id || '') + ':' + (c.stock == null ? '' : c.stock) + ':' + (c.enabled === false ? 0 : 1)).join(',');
     const extras = Array.isArray(d.imageUrls)
       ? d.imageUrls.map(u => String(u || '').trim()).filter(Boolean).join(',')
       : '';
     return d.id + ':' + (d.price || 0) + ':' + stock + ':' + scale + ':' +
       (d.imageUrl || '') + ':' + extras + ':' + (d.name || '') + ':' + (d.descuentoPct || 0) + ':' +
-      (d.tienePines === true ? 1 : 0) + ':' + (d.pinesSoldados === true ? 1 : 0);
+      (d.tienePines === true ? 1 : 0) + ':' + (d.pinesSoldados === true ? 1 : 0) + ':' + colorSig;
   });
   parts.sort();
   return rawProducts.length + '@' + maxTs + '#' + parts.join('|');

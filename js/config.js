@@ -27,7 +27,8 @@ let isAdmin          = false;
 let products         = [];
 let stockMap         = {};
 // Grupos multi-doc por valor (o color legado), indexados por groupId.
-// Color nuevo: un solo producto con `groupColors` (no entra aquí).
+// Color: un solo producto con `groupColors` (no entra aquí). El stock por color
+// vive en groupColors[].stock; el producto sigue siendo uno solo.
 // { [groupId]: { id, name, kind:'valor'|'color', cat, e, orden, variants:[product...] } }
 let productGroups    = {};
 // Ítems del catálogo a renderizar: { type:'product'|'group', ... }
@@ -210,4 +211,54 @@ function stockRestoreUpdates(items) {
     rows.push({ id: item.id, patch: stockWritePatch(qty, FV) });
   }
   return rows;
+}
+
+/**
+ * Reintegra stock de un pedido. Si el producto tiene stock por color, suma
+ * también en groupColors[].stock del color vendido. No clona el producto.
+ */
+async function restoreStockForOrderItems(items) {
+  const byId = {};
+  (items || []).forEach(item => {
+    if (!item || !item.id) return;
+    const qty = Number(item.qty) || 0;
+    if (qty <= 0) return;
+    if (!byId[item.id]) byId[item.id] = [];
+    byId[item.id].push(item);
+  });
+  const ids = Object.keys(byId);
+  for (const id of ids) {
+    const ref = db.collection('productos').doc(id);
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) return;
+      const data = snap.data() || {};
+      const lines = byId[id];
+      const totalQty = lines.reduce((s, it) => s + (Number(it.qty) || 0), 0);
+      const cols = Array.isArray(data.groupColors) ? data.groupColors.map(c => Object.assign({}, c)) : [];
+      const usesColorStock = cols.some(c => c && c.stock !== undefined && c.stock !== null && c.stock !== '' && isFinite(Number(c.stock)));
+      const patch = {
+        stock: firebase.firestore.FieldValue.increment(totalQty),
+        updatedAt: Date.now()
+      };
+      if (usesColorStock) {
+        lines.forEach(it => {
+          const colorId = it.colorId ? String(it.colorId) : '';
+          if (!colorId) return;
+          const idx = cols.findIndex((c, i) => {
+            if (!c) return false;
+            const cid = (c.id != null && String(c.id).trim())
+              ? String(c.id).trim()
+              : ('c' + i + '_' + String(c.label || c.color || '').toLowerCase().replace(/\s+/g, '-'));
+            return cid === colorId;
+          });
+          if (idx < 0) return;
+          const cur = Number(cols[idx].stock);
+          cols[idx].stock = Math.max(0, (isFinite(cur) ? cur : 0) + (Number(it.qty) || 0));
+        });
+        patch.groupColors = cols;
+      }
+      tx.update(ref, patch);
+    });
+  }
 }

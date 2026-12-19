@@ -1049,13 +1049,11 @@ async function adminCancelOrder(firestoreId, code) {
 
       batch.set(db.collection('estadisticas').doc(STAT_DOC_CENTRAL), statUpdate, { merge: true });
     }
-    // Reintegrar unidades al campo "stock" (Central). No se escribe stockCdb ni stockExsal.
-    if (order && order.items && order.stockDeducted) {
-      for (const row of stockRestoreUpdates(order.items)) {
-        batch.update(db.collection('productos').doc(row.id), row.patch);
-      }
-    }
     await batch.commit();
+    // Reintegrar unidades al campo "stock" (Central) y, si aplica, al color.
+    if (order && order.items && order.stockDeducted && typeof restoreStockForOrderItems === 'function') {
+      await restoreStockForOrderItems(order.items);
+    }
     // Restaurar créditos PICO (saldo) si el pedido los usó
     try {
       const fn = firebase.functions().httpsCallable('restaurarCreditosPedido');
@@ -1066,6 +1064,11 @@ async function adminCancelOrder(firestoreId, code) {
     if (order && order.items && order.stockDeducted) {
       for (const item of order.items) {
         stockMap[item.id] = (stockMap[item.id] || 0) + (item.qty || 0);
+        const p = products.find(x => x.id === item.id);
+        if (p && item.colorId && typeof productUsesColorStock === 'function' && productUsesColorStock(p)) {
+          const c = (p.groupColors || []).find(x => x && x.id === item.colorId);
+          if (c && typeof c.stock === 'number') c.stock += (item.qty || 0);
+        }
       }
       renderProducts();
     }
