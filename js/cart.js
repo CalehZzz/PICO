@@ -54,7 +54,7 @@ function getShippingProgress(subtotal) {
 // ═══════════════════════════════════════════════════
 //  CART  (con persistencia en localStorage)
 // ═══════════════════════════════════════════════════
-// Claves: productId  ó  productId::colorId  (colores con stock compartido del raíz).
+// Claves: productId  ó  productId::colorId  (un renglón por color del mismo producto).
 const CART_COLOR_SEP = '::';
 
 function makeCartKey(productId, colorId) {
@@ -78,8 +78,14 @@ function cartQtyForProduct(productId) {
   });
   return sum;
 }
-/** Máximo de unidades que puede tener esta línea sin pasar el stock compartido. */
+/** Máximo de unidades de esta línea. Con stock por color, el tope es el de ese color. */
 function cartLineMax(productId, cartKey) {
+  const parsed = parseCartKey(cartKey);
+  const p = (products || []).find(x => x.id === productId);
+  if (parsed.colorId && p && typeof productUsesColorStock === 'function' && productUsesColorStock(p)) {
+    const stock = (typeof colorStockOf === 'function') ? colorStockOf(p, parsed.colorId) : 0;
+    return Math.max(0, stock);
+  }
   const stock = stockMap[productId] || 0;
   const others = cartQtyForProduct(productId) - (cart[cartKey] || 0);
   return Math.max(0, stock - others);
@@ -1246,11 +1252,28 @@ async function placeOrder() {
     } catch (_) {}
   }
 
-  // Validar stock local (agregado por producto raíz: colores comparten stock)
+  // Validar stock local. Con stock por color se revisa cada color; si no, el total del producto.
   const localNeed = cartStockNeedsByProduct();
   for (const id of Object.keys(localNeed)) {
+    const p = products.find(x => x.id === id);
+    if (p && typeof productUsesColorStock === 'function' && productUsesColorStock(p)) {
+      const needByColor = {};
+      Object.keys(cart || {}).forEach(k => {
+        const parsed = parseCartKey(k);
+        if (parsed.productId !== id || !parsed.colorId) return;
+        needByColor[parsed.colorId] = (needByColor[parsed.colorId] || 0) + (cart[k] || 0);
+      });
+      for (const colorId of Object.keys(needByColor)) {
+        const have = (typeof colorStockOf === 'function') ? colorStockOf(p, colorId) : 0;
+        if (have < needByColor[colorId]) {
+          const c = findCartColor(id, colorId);
+          showToast('Stock insuficiente: ' + (p.name || id) + (c && c.label ? ' · ' + c.label : ''));
+          return;
+        }
+      }
+      continue;
+    }
     if ((stockMap[id] || 0) < (localNeed[id] || 0)) {
-      const p = products.find(x => x.id === id);
       showToast('Stock insuficiente: ' + (p?.name || id));
       return;
     }
@@ -1502,10 +1525,20 @@ async function placeOrder() {
       }
     }
 
-    // Reflejar el descuento en el stockMap local (agregado por raíz)
+    // Reflejar el descuento en el stock local (total del producto y, si hay, el color)
     const needLocal = cartStockNeedsByProduct();
     Object.keys(needLocal).forEach(id => {
       stockMap[id] = Math.max(0, (stockMap[id] || 0) - (needLocal[id] || 0));
+      const p = products.find(x => x.id === id);
+      if (p) p.stock = stockMap[id];
+    });
+    Object.keys(cart || {}).forEach(k => {
+      const parsed = parseCartKey(k);
+      if (!parsed.colorId) return;
+      const p = products.find(x => x.id === parsed.productId);
+      if (!p || typeof productUsesColorStock !== 'function' || !productUsesColorStock(p)) return;
+      const c = (p.groupColors || []).find(x => x && x.id === parsed.colorId);
+      if (c && typeof c.stock === 'number') c.stock = Math.max(0, c.stock - (cart[k] || 0));
     });
 
     cart = {};

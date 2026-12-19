@@ -159,7 +159,17 @@ function _variantIsEnabled(v) {
 }
 function _variantStock(v) {
   if (!v) return 0;
+  if (typeof productUsesColorStock === 'function' && productUsesColorStock(v) && typeof productCatalogStock === 'function') {
+    return productCatalogStock(v);
+  }
   return stockMap[v.id] !== undefined ? stockMap[v.id] : (v.stock || 0);
+}
+function _colorSellableStock(p, c) {
+  if (!p || !c) return 0;
+  if (typeof productUsesColorStock === 'function' && productUsesColorStock(p) && typeof colorStockOf === 'function') {
+    return colorStockOf(p, c.id);
+  }
+  return _variantStock(p);
 }
 /** Colores habilitados de un producto con groupColors. */
 function _productEnabledColors(p) {
@@ -351,7 +361,7 @@ function _pricePairHtml(oldP, pct, asCard) {
 }
 
 function _renderProductCard(p, i) {
-  const s       = _variantStock(p);
+  const s       = (typeof productCatalogStock === 'function') ? productCatalogStock(p) : _variantStock(p);
   const noStock = s === 0;
   const pct     = discountMode ? _productDiscountPct(p.id) : 0;
   const oldP    = typeof p.price === 'number' ? p.price : 0;
@@ -695,16 +705,22 @@ function renderAddZoneHTML(id, noStock, colorId) {
 }
 
 function updateAddZone(id, colorId) {
-  const s = stockMap[id] !== undefined ? stockMap[id] : 0;
+  const p = (products || []).find(x => x.id === id);
+  const s = (p && typeof productCatalogStock === 'function')
+    ? productCatalogStock(p)
+    : (stockMap[id] !== undefined ? stockMap[id] : 0);
   const el = document.getElementById('addZone_' + id);
   if (el) el.innerHTML = renderAddZoneHTML(id, s === 0, null);
-  // Modal: reflejar la línea del color seleccionado (stock compartido del raíz).
+  // Modal: reflejar la línea del color seleccionado.
   const elM = document.getElementById('addZoneModal_' + id);
   if (elM) {
     const modalColor = (_pdColorProductId === id && _pdSelectedColorId)
       ? _pdSelectedColorId
       : (colorId || null);
-    elM.innerHTML = renderAddZoneHTML(id, s === 0, modalColor);
+    const modalStock = (modalColor && p && typeof productUsesColorStock === 'function' && productUsesColorStock(p) && typeof colorStockOf === 'function')
+      ? colorStockOf(p, modalColor)
+      : s;
+    elM.innerHTML = renderAddZoneHTML(id, modalStock === 0, modalColor);
   }
 }
 
@@ -894,12 +910,13 @@ function _renderEmbeddedColorPicker(p, selectedColorId) {
   if (!colors.length) return '';
   const chips = colors.map(c => {
     const enabled = _colorIsEnabled(c);
+    const colorStock = _colorSellableStock(p, c);
     const sel = c.id === selectedColorId;
-    const title = enabled
-      ? (c.label || c.color)
-      : `${c.label || c.color} (no disponible)`;
+    const title = !enabled
+      ? `${c.label || c.color} (no disponible)`
+      : `${c.label || c.color}${colorStock === 0 ? ' · sin stock' : ''}`;
     const safeId = String(c.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    return `<button type="button" class="pd-swatch${sel ? ' is-selected' : ''}${enabled ? '' : ' is-disabled'}"` +
+    return `<button type="button" class="pd-swatch${sel ? ' is-selected' : ''}${enabled ? '' : ' is-disabled'}${enabled && colorStock === 0 ? ' is-oustock' : ''}"` +
       ` style="--swatch:${_pdEsc(c.color || '#9ca3af')}"` +
       ` title="${_pdEsc(title)}"` +
       ` aria-label="${_pdEsc(title)}"` +
@@ -968,9 +985,12 @@ function _fillProductDetailModal(p, g, opts) {
     }
   }
 
-  // Stock: raíz para groupColors; variante elegida en grupos multi-doc.
-  const s       = _variantStock(p);
-  const noStock = s === 0 || (g ? !_variantIsEnabled(p) : false);
+  // Stock: color elegido si hay stock por color; si no, stock del raíz.
+  // Variante elegida en grupos multi-doc.
+  const s = (embeddedColors && selectedColor)
+    ? _colorSellableStock(p, selectedColor)
+    : _variantStock(p);
+  const noStock = s === 0 || (g ? !_variantIsEnabled(p) : false) || (selectedColor && !_colorIsEnabled(selectedColor));
   const pct     = discountMode ? _productDiscountPct(p.id) : 0;
   const oldP    = typeof p.price === 'number' ? p.price : 0;
   const displayName = g ? (g.name || p.groupName || p.name) : p.name;
@@ -1036,7 +1056,7 @@ function _fillProductDetailModal(p, g, opts) {
     ? `<div class="pd-selected-variant">Seleccionado: <strong>${_pdEsc(selectedLabel)}</strong></div>`
     : '';
 
-  // Carrito: con groupColors, una línea por color (stock compartido del raíz).
+  // Carrito: con groupColors, una línea por color del mismo producto.
   const modalColorId = embeddedColors ? _pdSelectedColorId : null;
   const lineKey = (typeof makeCartKey === 'function') ? makeCartKey(p.id, modalColorId) : p.id;
 
