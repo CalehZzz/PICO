@@ -305,7 +305,7 @@
         '<span class="rc-toggle-ico" aria-hidden="true">' +
           '<svg viewBox="0 0 48 18" width="28" height="12"><path d="M1 9h8" stroke="#8d8d8d" stroke-width="1.6"/><rect x="9" y="3" width="30" height="12" rx="6" fill="#e4c99a"/><path d="M16 3v12M21 3v12M27 3v12M33 3v12" stroke="#c6a035" stroke-width="2"/><path d="M39 9h8" stroke="#8d8d8d" stroke-width="1.6"/></svg>' +
         '</span>' +
-        '<span class="rc-toggle-txt">Código de colores</span>' +
+        '<span class="rc-toggle-txt">Código de colores de resistencias</span>' +
         '<span class="rc-toggle-go" id="rcToggleGo" aria-hidden="true"></span>' +
       '</button>';
     const hero = wrap.querySelector('.cat-hero');
@@ -321,7 +321,7 @@
       '<div class="rc-backdrop" id="rcBackdrop"></div>' +
       '<div class="rc-panel" id="rcPanel" role="dialog" aria-modal="true" aria-labelledby="rcTitle">' +
         '<div class="rc-panel-hd">' +
-          '<h2 id="rcTitle">Código de colores</h2>' +
+          '<h2 id="rcTitle">Código de colores de resistencias</h2>' +
           '<button type="button" class="rc-close" id="rcClose" aria-label="Cerrar">×</button>' +
         '</div>' +
         '<div class="rc-bar">' +
@@ -350,6 +350,7 @@
           '<div class="rc-result" id="rcResult" role="status"></div>' +
         '</div>' +
         '<div class="rc-picker" id="rcPicker"></div>' +
+        '<div class="rc-value-opts" id="rcValueOpts" hidden></div>' +
       '</div>';
     document.body.appendChild(overlay);
     bindUI(section, overlay);
@@ -359,7 +360,7 @@
   function openTool() {
     state.open = true;
     state.activeBand = 0;
-    state.pickerOpen = true;
+    state.pickerOpen = state.mode !== 'value';
     render();
   }
 
@@ -383,16 +384,17 @@
       btn.addEventListener('click', function () {
         state.mode = btn.getAttribute('data-mode');
         if (state.activeBand < 0) state.activeBand = 0;
-        state.pickerOpen = true;
+        state.pickerOpen = state.mode === 'colors';
         if (state.mode === 'value') syncValueFromColors();
         render();
         if (state.mode === 'value') {
           const input = document.getElementById('rcValueInput');
-          if (input) input.focus();
+          if (input) input.focus({ preventScroll: true });
         }
       });
     });
     overlay.querySelectorAll('.rc-band-btn').forEach(function (btn) {
+      btn.setAttribute('tabindex', '-1');
       btn.addEventListener('click', function () {
         setBandCount(Number(btn.getAttribute('data-bands')));
       });
@@ -405,12 +407,35 @@
       renderResult();
     });
     overlay.querySelectorAll('.rc-unit').forEach(function (btn) {
+      btn.setAttribute('tabindex', '-1');
       btn.addEventListener('click', function () {
         state.unit = btn.getAttribute('data-unit');
         applyValueMode();
         render();
+        keepValueKeyboard();
       });
     });
+    overlay.addEventListener('pointerdown', function (e) {
+      if (state.mode !== 'value') return;
+      const input = document.getElementById('rcValueInput');
+      if (!input || document.activeElement !== input) return;
+      const control = e.target.closest('.rc-unit, .rc-band-btn, .rc-tol-btn, .rc-ppm-btn, .rc-mode');
+      if (!control) return;
+      if (control.classList.contains('rc-mode') && control.getAttribute('data-mode') !== 'value') return;
+      e.preventDefault();
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncViewport);
+      window.visualViewport.addEventListener('scroll', syncViewport);
+    }
+    window.addEventListener('resize', syncViewport);
+  }
+
+  function keepValueKeyboard() {
+    if (state.mode !== 'value') return;
+    const input = document.getElementById('rcValueInput');
+    if (!input) return;
+    if (document.activeElement !== input) input.focus({ preventScroll: true });
   }
 
   function setBandCount(count) {
@@ -428,8 +453,9 @@
       state.colors = defaultBands(count);
     }
     state.activeBand = 0;
-    state.pickerOpen = true;
+    state.pickerOpen = state.mode !== 'value';
     render();
+    keepValueKeyboard();
   }
 
   function syncValueFromColors() {
@@ -498,6 +524,8 @@
     drawResistor();
     renderResult();
     renderPicker();
+    renderValueOpts();
+    syncViewport();
   }
 
   function syncOverlay() {
@@ -545,18 +573,21 @@
     const roles = bandRoles(state.bands);
     const bands = state.colors.map(function (id, i) {
       const gap = (roles[i] === 'tol') ? ' rc-band-gap' : '';
-      const on = state.pickerOpen && state.activeBand === i ? ' is-on' : '';
+      const on = state.mode === 'colors' && state.pickerOpen && state.activeBand === i ? ' is-on' : '';
       const none = id === 'none' ? ' is-none' : '';
-      return '<button type="button" class="rc-band' + gap + on + none + '" data-band="' + i + '"' +
+      const tap = state.mode === 'colors' ? '' : ' disabled';
+      return '<button type="button" class="rc-band' + gap + on + none + '" data-band="' + i + '"' + tap +
         ' style="--band:' + colorOf(id).hex + '"' +
         ' aria-label="' + escapeHtml(roleAria(roles[i]) + ', ' + colorOf(id).name) + '"' +
-        ' aria-pressed="' + (state.pickerOpen && state.activeBand === i ? 'true' : 'false') + '"></button>';
+        ' aria-pressed="' + (on ? 'true' : 'false') + '"></button>';
     }).join('');
-    host.className = 'rc-resistor rc-n' + state.bands;
+    host.className = 'rc-resistor rc-n' + state.bands + (state.mode === 'value' ? ' is-result' : '');
     host.innerHTML =
       '<img class="rc-body-img" src="/imagenes/resistor-base.png" alt="" draggable="false">' +
       '<span class="rc-bands">' + bands + '</span>';
+    if (state.mode !== 'colors') return;
     host.querySelectorAll('.rc-band').forEach(function (btn) {
+      btn.setAttribute('tabindex', '-1');
       btn.addEventListener('click', function () {
         state.activeBand = Number(btn.getAttribute('data-band'));
         state.pickerOpen = true;
@@ -567,7 +598,7 @@
 
   function renderPicker() {
     const host = document.getElementById('rcPicker');
-    if (!state.pickerOpen || state.activeBand < 0) {
+    if (state.mode !== 'colors' || !state.pickerOpen || state.activeBand < 0) {
       host.hidden = true;
       host.innerHTML = '';
       return;
@@ -598,12 +629,75 @@
         if (d.ok) {
           state.tol = d.tolerance;
           if (d.ppm != null) state.ppm = d.ppm;
-          if (state.mode === 'value') syncValueFromColors();
         }
         render();
       });
       dots.appendChild(btn);
     });
+  }
+
+  function renderValueOpts() {
+    const host = document.getElementById('rcValueOpts');
+    if (!host) return;
+    if (state.mode !== 'value') {
+      host.hidden = true;
+      host.innerHTML = '';
+      return;
+    }
+    const tols = state.bands === 4
+      ? [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20]
+      : [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10];
+    if (state.bands === 4 && tols.indexOf(state.tol) === -1) state.tol = 5;
+    if (state.bands !== 4 && state.tol === 20) state.tol = 5;
+    let html = '<div class="rc-opt-row" role="group" aria-label="Tolerancia">';
+    tols.forEach(function (pct) {
+      html += '<button type="button" class="rc-tol-btn' + (state.tol === pct ? ' active' : '') + '" data-tol="' + pct + '" tabindex="-1">' + formatTol(pct) + '</button>';
+    });
+    html += '</div>';
+    if (state.bands === 6) {
+      html += '<div class="rc-opt-row" role="group" aria-label="Coeficiente de temperatura">';
+      [1, 5, 10, 15, 20, 25, 50, 100, 250].forEach(function (ppm) {
+        html += '<button type="button" class="rc-ppm-btn' + (state.ppm === ppm ? ' active' : '') + '" data-ppm="' + ppm + '" tabindex="-1">' + ppm + '</button>';
+      });
+      html += '</div>';
+    }
+    host.hidden = false;
+    host.innerHTML = html;
+    host.querySelectorAll('.rc-tol-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.tol = Number(btn.getAttribute('data-tol'));
+        applyValueMode();
+        render();
+        keepValueKeyboard();
+      });
+    });
+    host.querySelectorAll('.rc-ppm-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.ppm = Number(btn.getAttribute('data-ppm'));
+        applyValueMode();
+        render();
+        keepValueKeyboard();
+      });
+    });
+  }
+
+  function syncViewport() {
+    const overlay = document.getElementById('rcOverlay');
+    if (!overlay || overlay.hidden) return;
+    const vv = window.visualViewport;
+    if (!vv) {
+      overlay.style.top = '';
+      overlay.style.left = '';
+      overlay.style.width = '';
+      overlay.style.height = '';
+      return;
+    }
+    overlay.style.top = vv.offsetTop + 'px';
+    overlay.style.left = vv.offsetLeft + 'px';
+    overlay.style.width = vv.width + 'px';
+    overlay.style.height = vv.height + 'px';
+    overlay.style.right = 'auto';
+    overlay.style.bottom = 'auto';
   }
 
   function escapeHtml(s) {
