@@ -123,6 +123,7 @@ function updateNavAuth() {
     setJuegoVisible(!!isAdmin);
     if (typeof syncQuoteAccess === 'function') syncQuoteAccess();
     if (typeof syncResistorCalcAccess === 'function') syncResistorCalcAccess();
+    if (typeof syncRepairBannerAccess === 'function') syncRepairBannerAccess();
     // Preview de Descuentos solo para admin
     if (!isAdmin && typeof discountMode !== 'undefined' && discountMode) {
       discountMode = false;
@@ -141,6 +142,7 @@ function updateNavAuth() {
     setJuegoVisible(false);
     if (typeof syncQuoteAccess === 'function') syncQuoteAccess();
     if (typeof syncResistorCalcAccess === 'function') syncResistorCalcAccess();
+    if (typeof syncRepairBannerAccess === 'function') syncRepairBannerAccess();
     // Salir del preview de descuentos si ya no hay sesión admin
     if (typeof discountMode !== 'undefined' && discountMode) {
       discountMode = false;

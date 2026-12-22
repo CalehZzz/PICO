@@ -40,6 +40,22 @@ if (typeof updateSucursalBadge === 'function') updateSucursalBadge();
     document.body.appendChild(s);
   } catch (_) {}
 })();
+(function loadRepairBannerIfNeeded() {
+  try {
+    if (document.body.dataset.page !== 'catalog') return;
+    if (typeof syncRepairBannerAccess === 'function') {
+      syncRepairBannerAccess();
+      return;
+    }
+    if ([].some.call(document.scripts, function (s) { return (s.src || '').indexOf('/js/repair-banner.js') !== -1; })) return;
+    const s = document.createElement('script');
+    s.src = '/js/repair-banner.js';
+    s.onload = function () {
+      if (typeof syncRepairBannerAccess === 'function') syncRepairBannerAccess();
+    };
+    document.body.appendChild(s);
+  } catch (_) {}
+})();
 
 // ═══════════════════════════════════════════════════
 //  RETORNO DEL PAGO WOMPI (?pago=ok&order=...)
