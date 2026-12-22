@@ -14,7 +14,7 @@
   linear-gradient(180deg,#0a1222,#060a14 72%)}
 .led-card,.led-panel{position:relative;z-index:1;width:min(520px,100%);background:rgba(12,18,34,.92);border:1px solid rgba(148,163,184,.14);border-radius:22px;padding:26px 22px 20px;box-shadow:0 24px 70px rgba(0,0,0,.5);backdrop-filter:blur(14px)}
 .led-panel{width:min(760px,100%)}
-.led-badge{display:inline-block;font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#67e8f9;background:rgba(34,211,238,.1);border:1px solid rgba(103,232,249,.28);padding:5px 10px;border-radius:999px;margin-bottom:12px}
+.led-badge{display:inline-block;font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#67e8f9;background:rgba(34,211,238,.1);border:1px solid rgba(103,232,249,.28);padding:5px 10px;border-radius:0;margin-bottom:12px}
 .led-title{font-size:clamp(2rem,6vw,2.8rem);font-weight:800;letter-spacing:-.03em;margin:0 0 8px;line-height:1.05}
 .led-title span{background:linear-gradient(90deg,#22d3ee,#a78bfa,#34d399);-webkit-background-clip:text;background-clip:text;color:transparent}
 .led-sub{color:#9aa8c7;font-size:.92rem;line-height:1.55;margin:0 0 16px}
@@ -61,7 +61,7 @@
 .led-pill{background:rgba(8,14,28,.78);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:6px 10px;backdrop-filter:blur(8px)}
 .led-pill span{display:block;font-size:.62rem;color:#8b9bb8;text-transform:uppercase;letter-spacing:.05em}
 .led-pill b{font-size:.95rem;color:#fff}
-.led-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;border:1px solid rgba(255,255,255,.1);margin-bottom:5px}
+.led-bar{height:10px;border-radius:0;background:rgba(255,255,255,.08);overflow:hidden;border:1px solid rgba(255,255,255,.1);margin-bottom:5px}
 .led-bar>div{height:100%;background:linear-gradient(90deg,#22c55e,#84cc16);transition:width .15s}
 .led-bar.xp>div{background:linear-gradient(90deg,#38bdf8,#a78bfa)}
 .led-lv{font-size:.72rem;font-weight:700;color:#c7d2fe;text-align:center}
