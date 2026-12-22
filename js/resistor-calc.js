@@ -263,6 +263,14 @@
 
   let scrollTimer = 0;
   let valueKeyboardHeld = false;
+  let urlSyncing = false;
+
+  const RESISTOR_PATH = '/codigo-de-colores-de-resistencias/';
+  const RESISTOR_TITLE = 'Código de colores de resistencias · PICO Electrónica';
+  const RESISTOR_DESC = 'Calcula el valor de una resistencia por sus bandas de color, o escribe el valor para ver los colores. 4, 5 y 6 bandas. Herramienta gratuita de PICO Electrónica.';
+  const STORE_TITLE = 'PICO Electrónica · Componentes electrónicos en El Salvador';
+  const STORE_DESC = 'Tienda de componentes electrónicos en El Salvador: resistencias, capacitores, sensores, microcontroladores Arduino, LEDs, módulos y más. Compra en línea con entrega a domicilio o retiro en sucursal.';
+  const STORE_OG_DESC = 'Resistencias, capacitores, sensores, microcontroladores Arduino, LEDs, módulos y más. Compra en línea con entrega a domicilio o retiro.';
 
   function canUse() {
     return true;
@@ -276,6 +284,51 @@
   function hideResistorBoot() {
     const boot = document.getElementById('seoResistorBoot');
     if (boot) boot.setAttribute('hidden', '');
+  }
+
+  function setMeta(selector, attr, value) {
+    const el = document.querySelector(selector);
+    if (el) el.setAttribute(attr, value);
+  }
+
+  function applyResistorMeta() {
+    const url = 'https://picosv.com' + RESISTOR_PATH;
+    document.title = RESISTOR_TITLE;
+    setMeta('meta[name="description"]', 'content', RESISTOR_DESC);
+    setMeta('link[rel="canonical"]', 'href', url);
+    setMeta('meta[property="og:title"]', 'content', RESISTOR_TITLE);
+    setMeta('meta[property="og:description"]', 'content', RESISTOR_DESC);
+    setMeta('meta[property="og:url"]', 'content', url);
+    setMeta('meta[name="twitter:title"]', 'content', RESISTOR_TITLE);
+    setMeta('meta[name="twitter:description"]', 'content', RESISTOR_DESC);
+  }
+
+  function applyStoreMeta() {
+    document.title = STORE_TITLE;
+    setMeta('meta[name="description"]', 'content', STORE_DESC);
+    setMeta('link[rel="canonical"]', 'href', 'https://picosv.com/');
+    setMeta('meta[property="og:title"]', 'content', STORE_TITLE);
+    setMeta('meta[property="og:description"]', 'content', STORE_OG_DESC);
+    setMeta('meta[property="og:url"]', 'content', 'https://picosv.com/');
+    setMeta('meta[property="og:type"]', 'content', 'website');
+    setMeta('meta[name="twitter:title"]', 'content', STORE_TITLE);
+    setMeta('meta[name="twitter:description"]', 'content', STORE_OG_DESC);
+  }
+
+  function setResistorUrl() {
+    applyResistorMeta();
+    hideResistorBoot();
+    if (isResistorPublicPath()) return;
+    history.pushState({ picoResistor: true }, '', RESISTOR_PATH);
+  }
+
+  function clearResistorUrl() {
+    if (!isResistorPublicPath()) {
+      applyStoreMeta();
+      return;
+    }
+    history.pushState({ picoResistor: false }, '', '/');
+    applyStoreMeta();
   }
 
   function roleAria(role) {
@@ -401,6 +454,8 @@
     state.pickerOpen = true;
     syncValueFromColors();
     render();
+    if (!urlSyncing) setResistorUrl();
+    else applyResistorMeta();
     requestAnimationFrame(function () {
       centerOpenPanel();
       scrollTimer = window.setTimeout(centerOpenPanel, 420);
@@ -413,7 +468,25 @@
     const input = document.getElementById('rcValueInput');
     if (input && document.activeElement === input) input.blur();
     render();
+    if (!urlSyncing) clearResistorUrl();
+    else if (!/^\/p\//i.test(location.pathname || '')) applyStoreMeta();
     restoreOpenScroll();
+  }
+
+  function syncToolToUrl() {
+    if (!document.getElementById('page-catalog')) return;
+    urlSyncing = true;
+    try {
+      if (isResistorPublicPath()) {
+        if (!state.open) openTool();
+        else applyResistorMeta();
+        hideResistorBoot();
+      } else if (state.open) {
+        closeTool();
+      }
+    } finally {
+      urlSyncing = false;
+    }
   }
 
   function bindUI(section) {
@@ -710,10 +783,20 @@
     ensureUI();
     syncAccess();
     if (isResistorPublicPath() && !state.open) {
-      openTool();
-      hideResistorBoot();
+      urlSyncing = true;
+      try {
+        openTool();
+        hideResistorBoot();
+      } finally {
+        urlSyncing = false;
+      }
     }
   }
+
+  window.addEventListener('popstate', function () {
+    if (document.body && document.body.dataset.page && document.body.dataset.page !== 'catalog') return;
+    syncToolToUrl();
+  });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
