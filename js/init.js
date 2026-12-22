@@ -56,6 +56,16 @@ if (typeof updateSucursalBadge === 'function') updateSucursalBadge();
     document.body.appendChild(s);
   } catch (_) {}
 })();
+(function loadRepairPageIfNeeded() {
+  try {
+    if (document.body.dataset.page !== 'catalog') return;
+    if (typeof openRepairPublicPage === 'function') return;
+    if ([].some.call(document.scripts, function (s) { return (s.src || '').indexOf('/js/repair-page.js') !== -1; })) return;
+    const s = document.createElement('script');
+    s.src = '/js/repair-page.js';
+    document.body.appendChild(s);
+  } catch (_) {}
+})();
 
 // ═══════════════════════════════════════════════════
 //  RETORNO DEL PAGO WOMPI (?pago=ok&order=...)

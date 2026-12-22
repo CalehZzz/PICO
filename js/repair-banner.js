@@ -20,7 +20,7 @@
       '<div class="repair-banner-copy">' +
         '<span class="repair-banner-kicker">Servicio PICO</span>' +
         '<h2 class="repair-banner-title">Reparamos electrodomésticos y equipos electrónicos</h2>' +
-        '<p class="repair-banner-sub">Traé tu equipo y te ayudamos a dejarlo funcionando.</p>' +
+        '<p class="repair-banner-sub">Llegamos a donde estés.</p>' +
         '<a class="repair-banner-cta" href="' + WA_HREF + '" target="_blank" rel="noopener noreferrer"' +
           ' aria-label="Más información por WhatsApp ' + WA_LABEL + '">Más información</a>' +
       '</div>'
@@ -28,7 +28,12 @@
   }
 
   function ensureUI() {
-    if (document.getElementById('repairBanner')) return document.getElementById('repairBanner');
+    const existing = document.getElementById('repairBanner');
+    if (existing) {
+      const sub = existing.querySelector('.repair-banner-sub');
+      if (sub) sub.textContent = 'Llegamos a donde estés.';
+      return existing;
+    }
     const wrap = document.querySelector('#page-catalog .catalog-wrap');
     if (!wrap) return null;
     const el = document.createElement('aside');
