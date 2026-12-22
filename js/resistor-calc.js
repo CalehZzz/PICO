@@ -257,8 +257,11 @@
     tol: 5,
     ppm: 100,
     activeBand: 0,
-    pickerOpen: true
+    pickerOpen: true,
+    scrollBeforeOpen: null
   };
+
+  let scrollTimer = 0;
 
   function canUse() {
     return typeof isAdmin !== 'undefined' && !!isAdmin;
@@ -343,12 +346,54 @@
     render();
   }
 
+  function pageScrollY() {
+    return window.pageYOffset || document.documentElement.scrollTop || 0;
+  }
+
+  function scrollBehavior() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 'auto';
+    return 'smooth';
+  }
+
+  function centerOpenPanel() {
+    if (!state.open) return;
+    const section = document.getElementById('resistorCalc');
+    const toggle = document.getElementById('rcToggle');
+    const body = document.getElementById('rcPanelBody');
+    if (!section || !toggle || !body) return;
+    const viewH = window.innerHeight;
+    const openH = toggle.offsetHeight + body.offsetHeight;
+    const top = section.getBoundingClientRect().top + pageScrollY();
+    let target = Math.round(top + openH / 2 - viewH / 2);
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - viewH);
+    if (target < 0) target = 0;
+    if (target > maxScroll) target = maxScroll;
+    window.scrollTo({ top: target, behavior: scrollBehavior() });
+  }
+
+  function restoreOpenScroll() {
+    if (state.scrollBeforeOpen == null) return;
+    const y = state.scrollBeforeOpen;
+    window.scrollTo({ top: y, behavior: scrollBehavior() });
+    window.clearTimeout(scrollTimer);
+    scrollTimer = window.setTimeout(function () {
+      if (!state.open) window.scrollTo({ top: y, behavior: 'auto' });
+      if (state.scrollBeforeOpen === y) state.scrollBeforeOpen = null;
+    }, 480);
+  }
+
   function openTool() {
+    window.clearTimeout(scrollTimer);
+    state.scrollBeforeOpen = pageScrollY();
     state.open = true;
     state.activeBand = 0;
     state.pickerOpen = true;
     syncValueFromColors();
     render();
+    requestAnimationFrame(function () {
+      centerOpenPanel();
+      scrollTimer = window.setTimeout(centerOpenPanel, 420);
+    });
   }
 
   function closeTool() {
@@ -357,6 +402,7 @@
     const input = document.getElementById('rcValueInput');
     if (input && document.activeElement === input) input.blur();
     render();
+    restoreOpenScroll();
   }
 
   function bindUI(section) {
@@ -636,9 +682,11 @@
     el.hidden = !ok;
     el.setAttribute('aria-hidden', ok ? 'false' : 'true');
     if (!ok) {
+      const wasOpen = state.open;
       state.open = false;
       state.pickerOpen = false;
       syncBackdrop();
+      if (wasOpen) restoreOpenScroll();
     }
   }
 
