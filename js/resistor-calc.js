@@ -1,7 +1,7 @@
 // ════════════════════════════════════════════════════════════════
 // PICO · Calculadora de resistencias (código de colores IEC)
 // Herramienta independiente: no lee ni escribe catálogo, stock ni precios.
-// Visible solo para admins (claim admin === true) hasta que se publique.
+// Pública: cualquiera puede usarla en el catálogo y en /codigo-de-colores-de-resistencias/.
 // ════════════════════════════════════════════════════════════════
 
 (function (root) {
@@ -262,9 +262,20 @@
   };
 
   let scrollTimer = 0;
+  let valueKeyboardHeld = false;
 
   function canUse() {
-    return typeof isAdmin !== 'undefined' && !!isAdmin;
+    return true;
+  }
+
+  function isResistorPublicPath() {
+    const path = String(location.pathname || '').replace(/index\.html$/i, '').replace(/\/+$/, '') || '/';
+    return path === '/codigo-de-colores-de-resistencias';
+  }
+
+  function hideResistorBoot() {
+    const boot = document.getElementById('seoResistorBoot');
+    if (boot) boot.setAttribute('hidden', '');
   }
 
   function roleAria(role) {
@@ -439,7 +450,8 @@
     });
     section.addEventListener('pointerdown', function (e) {
       const field = document.getElementById('rcValueInput');
-      if (!field || document.activeElement !== field) return;
+      valueKeyboardHeld = !!(field && document.activeElement === field);
+      if (!valueKeyboardHeld) return;
       const control = e.target.closest('.rc-unit, .rc-band-btn, .rc-band, .rc-dot');
       if (!control || !section.contains(control)) return;
       e.preventDefault();
@@ -452,6 +464,7 @@
   }
 
   function keepValueKeyboard() {
+    if (!valueKeyboardHeld) return;
     const input = document.getElementById('rcValueInput');
     if (!input) return;
     if (document.activeElement !== input) input.focus({ preventScroll: true });
@@ -696,6 +709,10 @@
     if (!document.getElementById('page-catalog')) return;
     ensureUI();
     syncAccess();
+    if (isResistorPublicPath() && !state.open) {
+      openTool();
+      hideResistorBoot();
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

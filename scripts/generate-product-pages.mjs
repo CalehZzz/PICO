@@ -181,14 +181,81 @@ function patchHead(html, product, slug) {
   return out;
 }
 
+const RESISTOR_PATH = '/codigo-de-colores-de-resistencias/';
+const RESISTOR_URL = `${SITE}${RESISTOR_PATH}`;
+const RESISTOR_TITLE = 'Código de colores de resistencias · PICO Electrónica';
+const RESISTOR_DESC = 'Calcula el valor de una resistencia por sus bandas de color, o escribe el valor para ver los colores. 4, 5 y 6 bandas. Herramienta gratuita de PICO Electrónica.';
+
+function patchResistorHead(html) {
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'Código de colores de resistencias',
+    description: RESISTOR_DESC,
+    url: RESISTOR_URL,
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'Any',
+    inLanguage: 'es',
+    isAccessibleForFree: true,
+    publisher: { '@type': 'Organization', name: 'PICO Electrónica', url: SITE }
+  };
+  let out = html;
+  out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(RESISTOR_TITLE)}</title>`);
+  out = out.replace(
+    /<meta name="description" content="[^"]*">/i,
+    `<meta name="description" content="${esc(RESISTOR_DESC)}">`
+  );
+  out = out.replace(
+    /<link rel="canonical" href="[^"]*">/i,
+    `<link rel="canonical" href="${esc(RESISTOR_URL)}">`
+  );
+  out = out.replace(
+    /<meta property="og:title" content="[^"]*">/i,
+    `<meta property="og:title" content="${esc(RESISTOR_TITLE)}">`
+  );
+  out = out.replace(
+    /<meta property="og:description" content="[^"]*">/i,
+    `<meta property="og:description" content="${esc(RESISTOR_DESC)}">`
+  );
+  out = out.replace(
+    /<meta property="og:url" content="[^"]*">/i,
+    `<meta property="og:url" content="${esc(RESISTOR_URL)}">`
+  );
+  out = out.replace(
+    /<meta name="twitter:title" content="[^"]*">/i,
+    `<meta name="twitter:title" content="${esc(RESISTOR_TITLE)}">`
+  );
+  out = out.replace(
+    /<meta name="twitter:description" content="[^"]*">/i,
+    `<meta name="twitter:description" content="${esc(RESISTOR_DESC)}">`
+  );
+  const ldBlock = `<script type="application/ld+json">\n${JSON.stringify(jsonLd, null, 2)}\n</script>`;
+  out = out.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/i, ldBlock);
+  const boot =
+    `\n<article id="seoResistorBoot" class="seo-product-boot" style="max-width:720px;margin:24px auto;padding:0 16px;font-family:system-ui,sans-serif">\n` +
+    `  <h1 style="font-size:1.4rem;margin:0 0 8px">Código de colores de resistencias</h1>\n` +
+    `  <p style="line-height:1.5;color:#333">${esc(RESISTOR_DESC)}</p>\n` +
+    `  <p><a href="${esc(RESISTOR_URL)}">Abrir el código de colores de resistencias</a></p>\n` +
+    `</article>\n`;
+  out = out.replace('<body data-page="catalog">', `<body data-page="catalog" data-resistor-page="1">${boot}`);
+  return out;
+}
+
+function writeResistorPage(template) {
+  const dir = path.join(ROOT, 'codigo-de-colores-de-resistencias');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'index.html'), patchResistorHead(template));
+}
+
 function writeSitemap(entries) {
   const today = new Date().toISOString().slice(0, 10);
   const urls = [
-    { loc: `${SITE}/`, priority: '1.0' },
-    ...entries.map(e => ({ loc: e.url, priority: '0.8' }))
+    { loc: `${SITE}/`, priority: '1.0', changefreq: 'daily' },
+    { loc: RESISTOR_URL, priority: '0.7', changefreq: 'weekly' },
+    ...entries.map(e => ({ loc: e.url, priority: '0.8', changefreq: 'daily' }))
   ];
   const body = urls.map(u =>
-    `  <url>\n    <loc>${esc(u.loc)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
+    `  <url>\n    <loc>${esc(u.loc)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${u.changefreq || 'daily'}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
   ).join('\n');
   const xml =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
@@ -282,9 +349,10 @@ async function main() {
     entries.push({ slug, url: `${SITE}/p/${slug}/`, name: product.name });
   }
 
+  writeResistorPage(template);
   writeSitemap(entries);
   patchHomeCatalogJsonLd(entries);
-  console.log(`Generadas ${entries.length} páginas en /p/ y sitemap.xml`);
+  console.log(`Generadas ${entries.length} páginas en /p/, la calculadora pública y sitemap.xml`);
 }
 
 main().catch(err => {
