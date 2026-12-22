@@ -8,19 +8,19 @@
   'use strict';
 
   const COLORS = {
-    black:  { id: 'black',  name: 'Negro',    hex: '#1a1a1a', ink: '#fff' },
-    brown:  { id: 'brown',  name: 'Marrón',   hex: '#7a4a22', ink: '#fff' },
-    red:    { id: 'red',    name: 'Rojo',     hex: '#d32f2f', ink: '#fff' },
+    black:  { id: 'black',  name: 'Negro',    hex: '#1c1c1c', ink: '#fff' },
+    brown:  { id: 'brown',  name: 'Marrón',   hex: '#6f431f', ink: '#fff' },
+    red:    { id: 'red',    name: 'Rojo',     hex: '#c62828', ink: '#fff' },
     orange: { id: 'orange', name: 'Naranja',  hex: '#ef6c00', ink: '#fff' },
-    yellow: { id: 'yellow', name: 'Amarillo', hex: '#f5c518', ink: '#1d1d1f' },
+    yellow: { id: 'yellow', name: 'Amarillo', hex: '#f0c419', ink: '#1d1d1f' },
     green:  { id: 'green',  name: 'Verde',    hex: '#2e7d32', ink: '#fff' },
     blue:   { id: 'blue',   name: 'Azul',     hex: '#1565c0', ink: '#fff' },
     violet: { id: 'violet', name: 'Violeta',  hex: '#6a1b9a', ink: '#fff' },
     gray:   { id: 'gray',   name: 'Gris',     hex: '#757575', ink: '#fff' },
-    white:  { id: 'white',  name: 'Blanco',   hex: '#f4f4f4', ink: '#1d1d1f' },
-    gold:   { id: 'gold',   name: 'Oro',      hex: '#c9a227', ink: '#1d1d1f' },
-    silver: { id: 'silver', name: 'Plata',    hex: '#b8b8b8', ink: '#1d1d1f' },
-    none:   { id: 'none',   name: 'Sin banda', hex: '#d8c3a0', ink: '#1d1d1f' }
+    white:  { id: 'white',  name: 'Blanco',   hex: '#f3f3f3', ink: '#1d1d1f' },
+    gold:   { id: 'gold',   name: 'Oro',      hex: '#c6a035', ink: '#1d1d1f' },
+    silver: { id: 'silver', name: 'Plata',    hex: '#b7b7b7', ink: '#1d1d1f' },
+    none:   { id: 'none',   name: 'Sin banda', hex: '#d7be93', ink: '#1d1d1f' }
   };
 
   const DIGIT = {
@@ -75,8 +75,7 @@
     if (abs >= 1e6) { n = ohms / 1e6; unit = 'MΩ'; }
     else if (abs >= 1e3) { n = ohms / 1e3; unit = 'kΩ'; }
     else if (abs > 0 && abs < 1) {
-      const s = trimNum(ohms);
-      return s + ' Ω';
+      return trimNum(ohms) + ' Ω';
     }
     return trimNum(n) + ' ' + unit;
   }
@@ -138,9 +137,6 @@
         sig = sig * 10 + DIGIT[id];
       }
     }
-    if (roles[0] === 'd1' && DIGIT[ids[0]] === 0 && count !== 4) {
-      // 5/6 bandas pueden empezar en 0 solo si el valor es 0; se permite igual
-    }
     const multId = ids[roles.indexOf('mult')];
     const tolId = ids[roles.indexOf('tol')];
     const ppmId = count === 6 ? ids[roles.indexOf('ppm')] : null;
@@ -191,7 +187,6 @@
       exp += 1;
     }
     if (sig < minSig && n > 0 && exp > -2) {
-      // valores muy pequeños: usar multiplicador oro/plata
       while (sig < minSig && exp > -2) {
         sig *= 10;
         exp -= 1;
@@ -262,37 +257,37 @@
     valueRaw: '4.7',
     tol: 5,
     ppm: 100,
-    activeBand: 0
+    activeBand: -1,
+    pickerOpen: false
   };
 
   function canUse() {
     return typeof isAdmin !== 'undefined' && !!isAdmin;
   }
 
-  function roleLabel(role) {
+  function roleAria(role) {
     return {
-      d1: '1.ª cifra',
-      d2: '2.ª cifra',
-      d3: '3.ª cifra',
+      d1: 'Primera cifra',
+      d2: 'Segunda cifra',
+      d3: 'Tercera cifra',
       mult: 'Multiplicador',
       tol: 'Tolerancia',
-      ppm: 'Temp. (ppm/K)'
+      ppm: 'Coeficiente de temperatura'
     }[role] || role;
   }
 
-  function colorCaption(role, id) {
-    const c = colorOf(id);
-    if (role === 'd1' || role === 'd2' || role === 'd3') return c.name + ' · ' + DIGIT[id];
-    if (role === 'mult') return c.name + ' · ×' + formatMult(MULT_EXP[id]);
-    if (role === 'tol') return c.name + ' · ' + formatTol(TOL[id]);
-    if (role === 'ppm') return c.name + ' · ' + formatPpm(PPM[id]);
-    return c.name;
+  function bandMeaning(role, id) {
+    if (role === 'd1' || role === 'd2' || role === 'd3') return String(DIGIT[id]);
+    if (role === 'mult') return '×' + formatMult(MULT_EXP[id]);
+    if (role === 'tol') return formatTol(TOL[id]);
+    if (role === 'ppm') return formatPpm(PPM[id]);
+    return '';
   }
 
   function formatMult(exp) {
     const v = Math.pow(10, exp);
-    if (v >= 1e6) return trimNum(v / 1e6) + ' M';
-    if (v >= 1e3) return trimNum(v / 1e3) + ' k';
+    if (v >= 1e6) return trimNum(v / 1e6) + 'M';
+    if (v >= 1e3) return trimNum(v / 1e3) + 'k';
     return trimNum(v);
   }
 
@@ -308,97 +303,62 @@
     section.innerHTML =
       '<button type="button" class="rc-toggle" id="rcToggle" aria-expanded="false" aria-controls="rcPanel">' +
         '<span class="rc-toggle-ico" aria-hidden="true">' +
-          '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="9" width="18" height="6" rx="3"/><path d="M7 9v6M10 9v6M13 9v6M16 9v6"/></svg>' +
+          '<svg viewBox="0 0 48 18" width="28" height="12"><path d="M1 9h8" stroke="#8d8d8d" stroke-width="1.6"/><rect x="9" y="3" width="30" height="12" rx="6" fill="#e4c99a"/><path d="M16 3v12M21 3v12M27 3v12M33 3v12" stroke="#c6a035" stroke-width="2"/><path d="M39 9h8" stroke="#8d8d8d" stroke-width="1.6"/></svg>' +
         '</span>' +
-        '<span class="rc-toggle-txt">' +
-          '<strong>Calculadora de resistencias</strong>' +
-          '<span>Código de colores IEC · 4, 5 y 6 bandas</span>' +
-        '</span>' +
-        '<span class="rc-toggle-go" id="rcToggleGo">Abrir</span>' +
+        '<span class="rc-toggle-txt">Resistencias</span>' +
+        '<span class="rc-toggle-go" id="rcToggleGo" aria-hidden="true"></span>' +
       '</button>' +
       '<div class="rc-panel" id="rcPanel" hidden>' +
-        '<div class="rc-modes" role="tablist" aria-label="Modo de la calculadora">' +
-          '<button type="button" class="rc-mode active" data-mode="colors" role="tab" aria-selected="true">Colores a valor</button>' +
-          '<button type="button" class="rc-mode" data-mode="value" role="tab" aria-selected="false">Valor a colores</button>' +
-        '</div>' +
-        '<div class="rc-bands-row" role="group" aria-label="Cantidad de bandas">' +
-          '<button type="button" class="rc-band-btn active" data-bands="4">4 bandas</button>' +
-          '<button type="button" class="rc-band-btn" data-bands="5">5 bandas</button>' +
-          '<button type="button" class="rc-band-btn" data-bands="6">6 bandas</button>' +
-        '</div>' +
-        '<div class="rc-resistor" id="rcResistor" aria-hidden="true"></div>' +
-        '<div class="rc-result" id="rcResult" role="status"></div>' +
-        '<div class="rc-value-form" id="rcValueForm" hidden>' +
-          '<label class="flabel" for="rcValueInput">Valor de resistencia</label>' +
-          '<div class="rc-value-row">' +
-            '<input id="rcValueInput" class="finput rc-value-input" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Ej. 4.7">' +
-            '<select id="rcUnit" class="fselect rc-unit" aria-label="Unidad">' +
-              '<option value="1">Ω</option>' +
-              '<option value="k" selected>kΩ</option>' +
-              '<option value="M">MΩ</option>' +
-            '</select>' +
+        '<div class="rc-bar">' +
+          '<div class="rc-seg" role="tablist" aria-label="Modo">' +
+            '<button type="button" class="rc-mode active" data-mode="colors" role="tab" aria-selected="true">Colores</button>' +
+            '<button type="button" class="rc-mode" data-mode="value" role="tab" aria-selected="false">Valor</button>' +
           '</div>' +
-          '<div class="rc-extra-row">' +
-            '<div>' +
-              '<label class="flabel" for="rcTol">Tolerancia</label>' +
-              '<select id="rcTol" class="fselect"></select>' +
-            '</div>' +
-            '<div id="rcPpmWrap" hidden>' +
-              '<label class="flabel" for="rcPpm">Coef. de temperatura</label>' +
-              '<select id="rcPpm" class="fselect"></select>' +
-            '</div>' +
+          '<div class="rc-seg rc-seg-bands" role="group" aria-label="Bandas">' +
+            '<button type="button" class="rc-band-btn active" data-bands="4" aria-label="4 bandas">4</button>' +
+            '<button type="button" class="rc-band-btn" data-bands="5" aria-label="5 bandas">5</button>' +
+            '<button type="button" class="rc-band-btn" data-bands="6" aria-label="6 bandas">6</button>' +
           '</div>' +
         '</div>' +
-        '<div class="rc-color-form" id="rcColorForm">' +
-          '<p class="rc-hint" id="rcBandHint">Toca una banda y elige su color.</p>' +
-          '<div class="rc-band-tabs" id="rcBandTabs"></div>' +
-          '<div class="rc-palette" id="rcPalette" role="listbox" aria-label="Colores disponibles"></div>' +
+        '<div class="rc-stage">' +
+          '<div class="rc-resistor" id="rcResistor"></div>' +
         '</div>' +
+        '<div class="rc-readout" id="rcReadout">' +
+          '<div class="rc-type" id="rcValueForm" hidden>' +
+            '<input id="rcValueInput" class="rc-value-input" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Valor de resistencia" placeholder="4.7">' +
+            '<div class="rc-units" role="group" aria-label="Unidad">' +
+              '<button type="button" class="rc-unit" data-unit="1">Ω</button>' +
+              '<button type="button" class="rc-unit active" data-unit="k">kΩ</button>' +
+              '<button type="button" class="rc-unit" data-unit="M">MΩ</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="rc-result" id="rcResult" role="status"></div>' +
+        '</div>' +
+        '<div class="rc-picker" id="rcPicker" hidden></div>' +
       '</div>';
     const hero = wrap.querySelector('.cat-hero');
     if (hero && hero.nextSibling) wrap.insertBefore(section, hero.nextSibling);
     else wrap.insertBefore(section, wrap.firstChild);
     bindUI(section);
-    fillTolPpmSelects();
     render();
-  }
-
-  function fillTolPpmSelects() {
-    const tol = document.getElementById('rcTol');
-    const ppm = document.getElementById('rcPpm');
-    if (tol && !tol.options.length) {
-      [
-        [0.05, '±0.05%'], [0.1, '±0.1%'], [0.25, '±0.25%'], [0.5, '±0.5%'],
-        [1, '±1%'], [2, '±2%'], [5, '±5%'], [10, '±10%'], [20, '±20%']
-      ].forEach(function (pair) {
-        const opt = document.createElement('option');
-        opt.value = String(pair[0]);
-        opt.textContent = pair[1];
-        if (pair[0] === 5) opt.selected = true;
-        tol.appendChild(opt);
-      });
-    }
-    if (ppm && !ppm.options.length) {
-      [1, 5, 10, 15, 20, 25, 50, 100, 250].forEach(function (n) {
-        const opt = document.createElement('option');
-        opt.value = String(n);
-        opt.textContent = n + ' ppm/K';
-        if (n === 100) opt.selected = true;
-        ppm.appendChild(opt);
-      });
-    }
   }
 
   function bindUI(section) {
     section.querySelector('#rcToggle').addEventListener('click', function () {
       state.open = !state.open;
+      if (!state.open) state.pickerOpen = false;
       render();
     });
     section.querySelectorAll('.rc-mode').forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.mode = btn.getAttribute('data-mode');
+        state.pickerOpen = false;
         if (state.mode === 'value') syncValueFromColors();
         render();
+        if (state.mode === 'value') {
+          const input = document.getElementById('rcValueInput');
+          if (input) input.focus();
+        }
       });
     });
     section.querySelectorAll('.rc-band-btn').forEach(function (btn) {
@@ -410,22 +370,15 @@
     input.addEventListener('input', function () {
       state.valueRaw = input.value;
       applyValueMode();
-      renderResultAndResistor();
+      drawResistor();
+      renderResult();
     });
-    section.querySelector('#rcUnit').addEventListener('change', function (e) {
-      state.unit = e.target.value;
-      applyValueMode();
-      renderResultAndResistor();
-    });
-    section.querySelector('#rcTol').addEventListener('change', function (e) {
-      state.tol = Number(e.target.value);
-      applyValueMode();
-      renderResultAndResistor();
-    });
-    section.querySelector('#rcPpm').addEventListener('change', function (e) {
-      state.ppm = Number(e.target.value);
-      applyValueMode();
-      renderResultAndResistor();
+    section.querySelectorAll('.rc-unit').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.unit = btn.getAttribute('data-unit');
+        applyValueMode();
+        render();
+      });
     });
   }
 
@@ -443,7 +396,8 @@
     } else {
       state.colors = defaultBands(count);
     }
-    state.activeBand = 0;
+    state.activeBand = -1;
+    state.pickerOpen = false;
     render();
   }
 
@@ -467,14 +421,18 @@
   function applyValueMode() {
     const ohms = parseValueInput(state.valueRaw, state.unit);
     const enc = encodeValue(ohms, state.bands, state.tol, state.ppm);
-    if (enc.ok) state.colors = enc.bands;
+    if (enc.ok) {
+      state.colors = enc.bands;
+      state.tol = enc.tolerance;
+      if (enc.ppm != null) state.ppm = enc.ppm;
+    }
     return enc;
   }
 
   function currentDecode() {
     if (state.mode === 'value') {
       const ohms = parseValueInput(state.valueRaw, state.unit);
-      if (!Number.isFinite(ohms)) return { ok: false, error: 'Escribe un valor numérico, por ejemplo 4.7' };
+      if (!Number.isFinite(ohms)) return { ok: false, error: 'Escribe un número' };
       return encodeValue(ohms, state.bands, state.tol, state.ppm);
     }
     return decodeBands(state.bands, state.colors);
@@ -485,10 +443,8 @@
     if (!section) return;
     const panel = document.getElementById('rcPanel');
     const toggle = document.getElementById('rcToggle');
-    const go = document.getElementById('rcToggleGo');
     panel.hidden = !state.open;
     toggle.setAttribute('aria-expanded', state.open ? 'true' : 'false');
-    go.textContent = state.open ? 'Cerrar' : 'Abrir';
     section.classList.toggle('is-open', state.open);
 
     section.querySelectorAll('.rc-mode').forEach(function (btn) {
@@ -499,138 +455,113 @@
     section.querySelectorAll('.rc-band-btn').forEach(function (btn) {
       btn.classList.toggle('active', Number(btn.getAttribute('data-bands')) === state.bands);
     });
+    section.querySelectorAll('.rc-unit').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-unit') === state.unit);
+    });
 
     const valueForm = document.getElementById('rcValueForm');
-    const colorForm = document.getElementById('rcColorForm');
     valueForm.hidden = state.mode !== 'value';
-    colorForm.hidden = state.mode !== 'colors';
-    document.getElementById('rcPpmWrap').hidden = state.bands !== 6;
-
     const input = document.getElementById('rcValueInput');
-    const unit = document.getElementById('rcUnit');
-    const tol = document.getElementById('rcTol');
-    const ppm = document.getElementById('rcPpm');
     if (document.activeElement !== input) input.value = state.valueRaw;
-    unit.value = state.unit;
-    syncTolOptions();
-    tol.value = String(state.tol);
-    ppm.value = String(state.ppm);
 
-    renderBandTabs();
-    renderPalette();
-    renderResultAndResistor();
-  }
-
-  function syncTolOptions() {
-    const tol = document.getElementById('rcTol');
-    Array.prototype.forEach.call(tol.options, function (opt) {
-      const v = Number(opt.value);
-      const hide = (state.bands !== 4 && v === 20);
-      opt.hidden = hide;
-      opt.disabled = hide;
-    });
-    if (state.bands !== 4 && state.tol === 20) state.tol = 5;
-  }
-
-  function renderBandTabs() {
-    const host = document.getElementById('rcBandTabs');
-    const roles = bandRoles(state.bands);
-    host.innerHTML = '';
-    roles.forEach(function (role, i) {
-      const id = state.colors[i];
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'rc-band-tab' + (state.activeBand === i ? ' active' : '');
-      btn.setAttribute('aria-pressed', state.activeBand === i ? 'true' : 'false');
-      btn.innerHTML =
-        '<span class="rc-swatch" style="background:' + colorOf(id).hex + '"></span>' +
-        '<span class="rc-band-tab-lbl">' + roleLabel(role) + '</span>' +
-        '<span class="rc-band-tab-col">' + colorOf(id).name + '</span>';
-      btn.addEventListener('click', function () {
-        state.activeBand = i;
-        renderBandTabs();
-        renderPalette();
-      });
-      host.appendChild(btn);
-    });
-    const hint = document.getElementById('rcBandHint');
-    if (hint) hint.textContent = 'Banda seleccionada: ' + roleLabel(roles[state.activeBand]) + '. Elige un color.';
-  }
-
-  function renderPalette() {
-    const host = document.getElementById('rcPalette');
-    const roles = bandRoles(state.bands);
-    const role = roles[state.activeBand] || roles[0];
-    const allowed = allowedForRole(role, state.bands);
-    host.innerHTML = '';
-    allowed.forEach(function (id) {
-      const c = colorOf(id);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'rc-color' + (state.colors[state.activeBand] === id ? ' active' : '');
-      btn.setAttribute('role', 'option');
-      btn.setAttribute('aria-selected', state.colors[state.activeBand] === id ? 'true' : 'false');
-      btn.title = colorCaption(role, id);
-      btn.innerHTML =
-        '<span class="rc-color-dot" style="background:' + c.hex + ';color:' + c.ink + '"></span>' +
-        '<span>' + c.name + '</span>';
-      btn.addEventListener('click', function () {
-        state.colors[state.activeBand] = id;
-        const d = decodeBands(state.bands, state.colors);
-        if (d.ok) {
-          state.tol = d.tolerance;
-          if (d.ppm != null) state.ppm = d.ppm;
-        }
-        renderBandTabs();
-        renderPalette();
-        renderResultAndResistor();
-      });
-      host.appendChild(btn);
-    });
-  }
-
-  function renderResultAndResistor() {
     drawResistor();
+    renderResult();
+    renderPicker();
+  }
+
+  function renderResult() {
     const box = document.getElementById('rcResult');
     const d = currentDecode();
     if (!d.ok) {
       box.innerHTML = '<p class="rc-err">' + escapeHtml(d.error) + '</p>';
       return;
     }
-    const roles = bandRoles(state.bands);
-    const chips = d.bands.map(function (id, i) {
-      return '<span class="rc-chip"><i style="background:' + colorOf(id).hex + '"></i>' +
-        escapeHtml(roleLabel(roles[i]) + ': ' + colorOf(id).name) + '</span>';
-    }).join('');
-    let extra = '';
-    if (d.rounded) {
-      extra = '<p class="rc-note">Con ' + state.bands + ' bandas el código queda en ' +
-        escapeHtml(d.label) + '.</p>';
+    const meta = d.tolLabel + (d.ppmLabel ? ' · ' + d.ppmLabel : '');
+    if (state.mode === 'value') {
+      box.innerHTML = '<div class="rc-result-meta">' + escapeHtml(meta) +
+        (d.rounded ? ' · ' + escapeHtml(d.label) : '') + '</div>';
+      return;
     }
     box.innerHTML =
-      '<div class="rc-result-main">' +
-        '<div class="rc-result-val">' + escapeHtml(d.label) + '</div>' +
-        '<div class="rc-result-meta">' +
-          escapeHtml(d.tolLabel) +
-          (d.ppmLabel ? ' · ' + escapeHtml(d.ppmLabel) : '') +
-        '</div>' +
-      '</div>' +
-      extra +
-      '<div class="rc-chips">' + chips + '</div>';
+      '<div class="rc-result-val">' + escapeHtml(d.label) + '</div>' +
+      '<div class="rc-result-meta">' + escapeHtml(meta) + '</div>';
   }
 
   function drawResistor() {
     const host = document.getElementById('rcResistor');
     if (!host) return;
     const roles = bandRoles(state.bands);
-    const stripes = state.colors.map(function (id, i) {
-      const gap = (i === roles.length - 1) ? ' rc-stripe-gap' : '';
-      return '<span class="rc-stripe' + gap + '" style="background:' + colorOf(id).hex + '"></span>';
+    const bands = state.colors.map(function (id, i) {
+      const gap = (roles[i] === 'tol') ? ' rc-band-gap' : '';
+      const on = state.pickerOpen && state.activeBand === i ? ' is-on' : '';
+      const none = id === 'none' ? ' is-none' : '';
+      return '<button type="button" class="rc-band' + gap + on + none + '" data-band="' + i + '"' +
+        ' style="--band:' + colorOf(id).hex + '"' +
+        ' aria-label="' + escapeHtml(roleAria(roles[i]) + ', ' + colorOf(id).name) + '"' +
+        ' aria-pressed="' + (state.pickerOpen && state.activeBand === i ? 'true' : 'false') + '"></button>';
     }).join('');
+    host.className = 'rc-resistor rc-n' + state.bands;
     host.innerHTML =
-      '<span class="rc-lead"></span>' +
-      '<span class="rc-body">' + stripes + '</span>' +
-      '<span class="rc-lead"></span>';
+      '<span class="rc-lead" aria-hidden="true"></span>' +
+      '<span class="rc-body">' +
+        '<span class="rc-cap rc-cap-l" aria-hidden="true"></span>' +
+        '<span class="rc-bands">' + bands + '</span>' +
+        '<span class="rc-cap rc-cap-r" aria-hidden="true"></span>' +
+        '<span class="rc-gloss" aria-hidden="true"></span>' +
+      '</span>' +
+      '<span class="rc-lead" aria-hidden="true"></span>';
+    host.querySelectorAll('.rc-band').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const i = Number(btn.getAttribute('data-band'));
+        if (state.pickerOpen && state.activeBand === i) {
+          state.pickerOpen = false;
+        } else {
+          state.activeBand = i;
+          state.pickerOpen = true;
+        }
+        render();
+      });
+    });
+  }
+
+  function renderPicker() {
+    const host = document.getElementById('rcPicker');
+    if (!state.pickerOpen || state.activeBand < 0) {
+      host.hidden = true;
+      host.innerHTML = '';
+      return;
+    }
+    const roles = bandRoles(state.bands);
+    const role = roles[state.activeBand];
+    const allowed = allowedForRole(role, state.bands);
+    const current = state.colors[state.activeBand];
+    host.hidden = false;
+    host.innerHTML =
+      '<div class="rc-picker-now">' + escapeHtml(bandMeaning(role, current)) + '</div>' +
+      '<div class="rc-dots" role="listbox" aria-label="Color de la banda"></div>';
+    const dots = host.querySelector('.rc-dots');
+    allowed.forEach(function (id) {
+      const c = colorOf(id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rc-dot' + (current === id ? ' active' : '') + (id === 'white' || id === 'none' || id === 'silver' || id === 'gold' || id === 'yellow' ? ' is-light' : '');
+      btn.style.setProperty('--dot', c.hex);
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-label', c.name + ' ' + bandMeaning(role, id));
+      btn.setAttribute('aria-selected', current === id ? 'true' : 'false');
+      btn.title = c.name;
+      btn.addEventListener('click', function () {
+        state.colors[state.activeBand] = id;
+        const d = decodeBands(state.bands, state.colors);
+        if (d.ok) {
+          state.tol = d.tolerance;
+          if (d.ppm != null) state.ppm = d.ppm;
+          if (state.mode === 'value') syncValueFromColors();
+        }
+        render();
+      });
+      dots.appendChild(btn);
+    });
   }
 
   function escapeHtml(s) {
@@ -651,6 +582,7 @@
     el.setAttribute('aria-hidden', ok ? 'false' : 'true');
     if (!ok) {
       state.open = false;
+      state.pickerOpen = false;
       const panel = document.getElementById('rcPanel');
       if (panel) panel.hidden = true;
     }
