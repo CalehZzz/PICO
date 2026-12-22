@@ -303,6 +303,12 @@ function patchRepairHead(html) {
     `\n<article id="seoRepairBoot" class="seo-product-boot" style="max-width:720px;margin:24px auto;padding:0 16px;font-family:system-ui,sans-serif">\n` +
     `  <h1 style="font-size:1.4rem;margin:0 0 8px">Reparación de electrodomésticos y equipos electrónicos</h1>\n` +
     `  <p style="line-height:1.5;color:#333">${esc(REPAIR_DESC)}</p>\n` +
+    `  <h2 style="font-size:1.1rem;margin:16px 0 6px">Qué reparamos</h2>\n` +
+    `  <p style="line-height:1.5;color:#333">Reparamos electrodomésticos y equipos electrónicos.</p>\n` +
+    `  <h2 style="font-size:1.1rem;margin:16px 0 6px">Llegamos a donde estés</h2>\n` +
+    `  <p style="line-height:1.5;color:#333">Llegamos a donde estés.</p>\n` +
+    `  <h2 style="font-size:1.1rem;margin:16px 0 6px">Cómo coordinar</h2>\n` +
+    `  <p style="line-height:1.5;color:#333">Escríbenos por WhatsApp al 7774 3979. Cuéntanos qué equipo es y dónde estás, y coordinamos la visita por ese mismo chat.</p>\n` +
     `  <p><a href="https://wa.me/50377743979">Más información por WhatsApp</a></p>\n` +
     `</article>\n`;
   out = out.replace('<body data-page="catalog">', `<body data-page="catalog" data-repair-page="1">${boot}`);

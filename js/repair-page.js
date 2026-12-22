@@ -72,15 +72,30 @@
     el.setAttribute('aria-hidden', 'true');
     el.innerHTML =
       '<div class="repair-public-card">' +
-        '<div class="repair-banner-media" aria-hidden="true"></div>' +
-        '<div class="repair-banner-shade" aria-hidden="true"></div>' +
-        '<div class="repair-public-copy">' +
-          '<button type="button" class="repair-public-close" id="repairPublicClose">Volver a la tienda</button>' +
-          '<span class="repair-banner-kicker">Servicio PICO</span>' +
-          '<h1 class="repair-public-title">Reparamos electrodomésticos y equipos electrónicos</h1>' +
-          '<p class="repair-public-lead">Llegamos a donde estés.</p>' +
-          '<p class="repair-public-text">Reparamos electrodomésticos y equipos electrónicos en El Salvador. Escríbenos para coordinar la visita.</p>' +
-          '<a class="repair-banner-cta" href="' + WA_HREF + '" target="_blank" rel="noopener noreferrer"' +
+        '<div class="repair-public-hero">' +
+          '<div class="repair-banner-media" aria-hidden="true"></div>' +
+          '<div class="repair-banner-shade" aria-hidden="true"></div>' +
+          '<div class="repair-public-copy">' +
+            '<button type="button" class="repair-public-close" id="repairPublicClose">Volver a la tienda</button>' +
+            '<span class="repair-banner-kicker">Servicio PICO</span>' +
+            '<h1 class="repair-public-title">Reparamos electrodomésticos y equipos electrónicos</h1>' +
+            '<p class="repair-public-lead">Llegamos a donde estés.</p>' +
+          '</div>' +
+        '</div>' +
+        '<div class="repair-public-body">' +
+          '<section class="repair-public-section">' +
+            '<h2>Qué reparamos</h2>' +
+            '<p>Reparamos electrodomésticos y equipos electrónicos.</p>' +
+          '</section>' +
+          '<section class="repair-public-section">' +
+            '<h2>Llegamos a donde estés</h2>' +
+            '<p>Llegamos a donde estés.</p>' +
+          '</section>' +
+          '<section class="repair-public-section">' +
+            '<h2>Cómo coordinar</h2>' +
+            '<p>Escríbenos por WhatsApp al ' + WA_LABEL + '. Cuéntanos qué equipo es y dónde estás, y coordinamos la visita por ese mismo chat.</p>' +
+          '</section>' +
+          '<a class="repair-public-cta" href="' + WA_HREF + '" target="_blank" rel="noopener noreferrer"' +
             ' aria-label="Más información por WhatsApp ' + WA_LABEL + '">Más información</a>' +
         '</div>' +
       '</div>';
