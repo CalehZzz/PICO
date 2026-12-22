@@ -2475,7 +2475,7 @@ body.holiday-theme .empty-sleigh img{
 /* ── Anuncio de reparación ── */
 .repair-banner{display:block;position:relative;overflow:hidden;isolation:isolate;
   margin:0 0 18px;min-height:196px;border-radius:22px;
-  box-shadow:var(--sh2);color:#fff}
+  box-shadow:var(--sh2);color:#fff;cursor:pointer}
 .repair-banner.hidden{display:none!important}
 .repair-banner-media{
   position:absolute;inset:0;z-index:0;
@@ -2483,9 +2483,11 @@ body.holiday-theme .empty-sleigh img{
 .repair-banner-shade{
   position:absolute;inset:0;z-index:1;
   background:linear-gradient(105deg,rgba(15,18,28,.82) 0%,rgba(15,18,28,.58) 48%,rgba(15,18,28,.28) 100%)}
+.repair-banner-hit{
+  position:absolute;inset:0;z-index:2}
 .repair-banner-copy{
-  position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;
-  gap:8px;max-width:560px;padding:26px 26px 24px}
+  position:relative;z-index:3;display:flex;flex-direction:column;align-items:flex-start;
+  gap:8px;max-width:560px;padding:26px 26px 24px;pointer-events:none}
 .repair-banner-kicker{
   display:inline-flex;align-items:center;padding:5px 11px;border-radius:999px;
   font-size:.68rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
@@ -2497,7 +2499,7 @@ body.holiday-theme .empty-sleigh img{
   margin:0;font-size:.92rem;line-height:1.45;font-weight:500;color:rgba(255,255,255,.88)}
 .repair-banner-cta{
   display:inline-flex;align-items:center;justify-content:center;margin-top:6px;
-  padding:10px 18px;border-radius:999px;text-decoration:none;
+  padding:10px 18px;border-radius:999px;text-decoration:none;pointer-events:auto;
   font-size:.86rem;font-weight:800;letter-spacing:-.01em;color:var(--g900);
   background:#fff;box-shadow:0 8px 20px rgba(0,0,0,.18);
   transition:transform .18s var(--ease),box-shadow .18s var(--ease)}
@@ -2562,4 +2564,29 @@ body.repair-page-open #seoRepairBoot{display:none}
   .repair-public-copy{padding:20px 16px 18px;max-width:none}
   .repair-public-body{padding:20px 16px 22px}
   .repair-public-cta{width:100%}
+}
+
+/* ── Esquinas rectas, salvo botones ── */
+*:not(:is(
+  button, button *,
+  input[type="button"], input[type="submit"], input[type="reset"],
+  [role="button"], [role="button"] *,
+  a.repair-banner-cta, a.repair-banner-cta *,
+  a.repair-public-cta, a.repair-public-cta *
+)),
+*:not(:is(
+  button, button *,
+  input[type="button"], input[type="submit"], input[type="reset"],
+  [role="button"], [role="button"] *,
+  a.repair-banner-cta, a.repair-banner-cta *,
+  a.repair-public-cta, a.repair-public-cta *
+))::before,
+*:not(:is(
+  button, button *,
+  input[type="button"], input[type="submit"], input[type="reset"],
+  [role="button"], [role="button"] *,
+  a.repair-banner-cta, a.repair-banner-cta *,
+  a.repair-public-cta, a.repair-public-cta *
+))::after {
+  border-radius: 0 !important;
 }
