@@ -2321,9 +2321,9 @@ body.holiday-theme .empty-sleigh img{
   .track-type-seg{grid-template-columns:1fr}
 }
 
-/* ── Calculadora de resistencias (utilidad independiente, solo admin) ── */
-.resistor-calc{display:none;margin:0 0 18px;position:relative}
-body.is-admin .resistor-calc:not(.hidden){display:block}
+/* ── Calculadora de resistencias (utilidad independiente, pública) ── */
+.resistor-calc{display:block;margin:0 0 18px;position:relative}
+.resistor-calc.hidden{display:none}
 .resistor-calc.is-open{z-index:360}
 .rc-toggle{
   position:relative;z-index:2;
