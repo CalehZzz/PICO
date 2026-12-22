@@ -83,17 +83,33 @@
           '</div>' +
         '</div>' +
         '<div class="repair-public-body">' +
+          '<p class="repair-public-intro">Servicio express de reparación a domicilio en El Salvador. Atendemos electrodomésticos y equipos electrónicos y coordinamos cada visita por WhatsApp.</p>' +
+          '<ul class="repair-public-points">' +
+            '<li>Servicio express</li>' +
+            '<li>Reparación a domicilio</li>' +
+            '<li>Atención por WhatsApp</li>' +
+            '<li>En todo El Salvador</li>' +
+          '</ul>' +
           '<section class="repair-public-section">' +
-            '<h2>Qué reparamos</h2>' +
-            '<p>Reparamos electrodomésticos y equipos electrónicos.</p>' +
+            '<h2>Reparación de electrodomésticos y equipos electrónicos</h2>' +
+            '<p>Si un electrodoméstico o un equipo electrónico deja de funcionar, PICO se encarga de la reparación. El servicio cubre ambos tipos de equipo, con atención directa y un solo canal para empezar: el chat de WhatsApp.</p>' +
           '</section>' +
           '<section class="repair-public-section">' +
-            '<h2>Llegamos a donde estés</h2>' +
-            '<p>Llegamos a donde estés.</p>' +
+            '<h2>Servicio express a domicilio</h2>' +
+            '<p>Llegamos a donde estés. La reparación se coordina para atenderte en el lugar donde está el equipo, en El Salvador, sin que tengas que llevarlo a otro lado.</p>' +
           '</section>' +
           '<section class="repair-public-section">' +
-            '<h2>Cómo coordinar</h2>' +
-            '<p>Escríbenos por WhatsApp al ' + WA_LABEL + '. Cuéntanos qué equipo es y dónde estás, y coordinamos la visita por ese mismo chat.</p>' +
+            '<h2>Cómo pedir el servicio</h2>' +
+            '<ol class="repair-public-steps">' +
+              '<li>Escríbenos por WhatsApp al ' + WA_LABEL + '.</li>' +
+              '<li>Cuéntanos qué equipo es.</li>' +
+              '<li>Indícanos dónde estás.</li>' +
+              '<li>Coordinamos la visita por ese mismo chat.</li>' +
+            '</ol>' +
+          '</section>' +
+          '<section class="repair-public-section">' +
+            '<h2>Un solo contacto</h2>' +
+            '<p>Para pedir información o coordinar la reparación, usa el WhatsApp de PICO: ' + WA_LABEL + '. Ahí se acuerda la visita y se da seguimiento al servicio.</p>' +
           '</section>' +
           '<a class="repair-public-cta" href="' + WA_HREF + '" target="_blank" rel="noopener noreferrer"' +
             ' aria-label="Más información por WhatsApp ' + WA_LABEL + '">Más información</a>' +
