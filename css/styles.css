@@ -2322,78 +2322,73 @@ body.holiday-theme .empty-sleigh img{
 }
 
 /* ── Calculadora de resistencias (utilidad independiente, solo admin) ── */
-.resistor-calc{display:none;margin:0 0 18px}
+.resistor-calc{display:none;margin:0 0 18px;position:relative}
 body.is-admin .resistor-calc:not(.hidden){display:block}
+.resistor-calc.is-open{z-index:360}
 .rc-toggle{
+  position:relative;z-index:2;
   width:100%;display:flex;align-items:center;gap:10px;text-align:left;
   padding:10px 12px;border-radius:14px;cursor:pointer;
   background:#fff;border:1px solid rgba(17,24,39,.08);
   box-shadow:var(--sh1);font-family:var(--font);
-  transition:border-color .15s var(--ease),box-shadow .15s var(--ease);
+  transition:border-color .15s var(--ease),box-shadow .15s var(--ease),border-radius .28s var(--ease);
 }
 .rc-toggle:hover{border-color:rgba(0,113,227,.22);box-shadow:var(--sh2)}
+.resistor-calc.is-open .rc-toggle{
+  border-radius:14px 14px 0 0;border-bottom-color:transparent;box-shadow:none;
+}
 .rc-toggle-ico{
   flex:none;width:40px;height:28px;border-radius:9px;display:grid;place-items:center;
   background:linear-gradient(180deg,#f7efe2,#ead7b4);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.7);
 }
-.rc-toggle-txt{flex:1;min-width:0;font-size:.9rem;font-weight:700;color:var(--g900);letter-spacing:-.02em}
+.rc-toggle-txt{flex:1;min-width:0;font-size:.84rem;font-weight:700;color:var(--g900);letter-spacing:-.02em}
 .rc-toggle-go{
   flex:none;width:8px;height:8px;border-right:2px solid var(--g400);border-bottom:2px solid var(--g400);
   transform:rotate(45deg);margin-right:6px;transition:transform .2s var(--ease);
 }
 .resistor-calc.is-open .rc-toggle-go{transform:rotate(-135deg);margin-top:4px}
-body.rc-calc-open{overflow:hidden}
-.rc-overlay{
-  position:fixed;inset:0;z-index:400;
-  display:flex;align-items:center;justify-content:center;
-  padding:18px 14px 18px;
-  pointer-events:none;
-}
-.rc-overlay[hidden]{display:none !important}
-.rc-overlay.is-open{pointer-events:auto}
 .rc-backdrop{
-  position:absolute;inset:0;
+  position:fixed;inset:0;z-index:0;
   background:rgba(17,24,39,.42);
   -webkit-backdrop-filter:blur(18px) saturate(120%);
   backdrop-filter:blur(18px) saturate(120%);
-  opacity:0;transition:opacity .28s var(--ease);
+  opacity:0;pointer-events:none;
+  transition:opacity .28s var(--ease);
 }
-.rc-overlay.is-open .rc-backdrop{opacity:1}
-.rc-panel{
+.rc-backdrop[hidden]{display:none !important}
+.rc-backdrop.is-open{opacity:1;pointer-events:auto}
+.rc-expand{
   position:relative;z-index:1;
-  width:min(440px,100%);
-  max-height:min(86vh,720px);
-  overflow-x:hidden;
-  overflow-y:auto;
+  display:grid;grid-template-rows:0fr;
+  transition:grid-template-rows .38s var(--ease);
+}
+.resistor-calc.is-open .rc-expand{grid-template-rows:1fr}
+.rc-expand-clip{overflow:hidden;min-height:0}
+.rc-panel{
+  position:relative;
   background:
     radial-gradient(120% 80% at 50% 0%,rgba(255,255,255,.9),transparent 55%),
     linear-gradient(180deg,#fbfaf7,#f3f1ec);
   border:1px solid rgba(17,24,39,.08);
-  border-radius:20px;padding:14px 14px 16px;
-  box-shadow:0 24px 60px rgba(17,24,39,.22);
-  opacity:0;transform:translateY(16px) scale(.97);
-  transition:opacity .28s var(--ease),transform .32s var(--ease);
+  border-top:0;
+  border-radius:0 0 18px 18px;padding:12px 14px 16px;
+  box-shadow:0 16px 36px rgba(17,24,39,.12);
+  opacity:0;transform:translateY(-14px);
+  transition:opacity .28s var(--ease),transform .38s var(--ease);
 }
-.rc-overlay.is-open .rc-panel{opacity:1;transform:none}
-.rc-panel-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
-.rc-panel-hd h2{margin:0;font-size:.98rem;font-weight:800;letter-spacing:-.02em;color:var(--g900);line-height:1.25}
-.rc-toggle-txt{font-size:.84rem}
-.rc-close{
-  width:32px;height:32px;border:0;border-radius:50%;cursor:pointer;
-  background:rgba(17,24,39,.06);color:var(--g700);font-size:1.2rem;line-height:1;
-}
-.rc-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.resistor-calc.is-open .rc-panel{opacity:1;transform:none}
+.rc-bar{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-bottom:8px}
 .rc-seg{
   display:inline-flex;padding:3px;border-radius:999px;background:rgba(17,24,39,.06);gap:2px;
 }
-.rc-mode,.rc-band-btn,.rc-unit{
+.rc-band-btn,.rc-unit{
   border:none;background:transparent;color:var(--g600);
   border-radius:999px;padding:7px 12px;font-family:var(--font);font-size:.78rem;font-weight:700;
   cursor:pointer;
 }
 .rc-band-btn{min-width:34px;padding:7px 10px}
-.rc-mode.active,.rc-band-btn.active,.rc-unit.active{
+.rc-band-btn.active,.rc-unit.active{
   background:#fff;color:var(--g900);box-shadow:0 1px 3px rgba(17,24,39,.12);
 }
 .rc-panel [hidden]{display:none !important}
@@ -2433,15 +2428,6 @@ body.rc-calc-open{overflow:hidden}
   filter:brightness(1.05);
   box-shadow:0 0 5px 1px rgba(255,255,255,.8),0 0 9px 2px color-mix(in srgb, var(--band) 45%, #fff);
 }
-.rc-resistor.is-result .rc-band{cursor:default;pointer-events:none;opacity:1}
-.rc-value-opts{display:flex;flex-direction:column;gap:8px;margin-top:4px}
-.rc-opt-row{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
-.rc-tol-btn,.rc-ppm-btn{
-  border:0;border-radius:999px;padding:6px 8px;cursor:pointer;
-  background:rgba(17,24,39,.06);color:var(--g700);
-  font-family:var(--font);font-size:.72rem;font-weight:700;
-}
-.rc-tol-btn.active,.rc-ppm-btn.active{background:#fff;color:var(--g900);box-shadow:0 1px 3px rgba(17,24,39,.12)}
 .rc-readout{text-align:center;margin:2px 0 8px;min-height:52px}
 .rc-result-val{font-size:1.7rem;font-weight:800;color:var(--g900);letter-spacing:-.04em;line-height:1.1}
 .rc-result-meta{font-size:.82rem;font-weight:650;color:var(--g500);margin-top:3px}
@@ -2449,7 +2435,7 @@ body.rc-calc-open{overflow:hidden}
 .rc-type{display:flex;flex-direction:column;align-items:center;gap:8px}
 .rc-value-input{
   width:min(220px,70vw);border:none;background:transparent;text-align:center;
-  font-family:var(--font);font-size:2rem;font-weight:800;color:var(--g900);
+  font-family:var(--font);font-size:max(16px,2rem);font-weight:800;color:var(--g900);
   letter-spacing:-.04em;outline:none;padding:0;
 }
 .rc-value-input::placeholder{color:var(--g300)}
@@ -2476,16 +2462,12 @@ body.rc-calc-open{overflow:hidden}
 .rc-dot.active{box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(17,24,39,.35)}
 .rc-dot.is-light.active{box-shadow:inset 0 0 0 1px rgba(17,24,39,.18),0 0 0 2px #fff,0 0 0 3px rgba(17,24,39,.35)}
 @media(max-width:560px){
-  .rc-overlay{align-items:flex-end;padding:0;inset:auto}
-  .rc-backdrop{position:fixed;inset:0}
-  .rc-panel{
-    width:100%;max-height:88vh;
-    border-radius:20px 20px 0 0;
-    padding:14px 12px calc(16px + env(safe-area-inset-bottom));
-  }
-  .rc-picker{padding:12px 10px 14px}
-  .rc-dots{gap:8px 7px}
-  .rc-dot{flex-basis:26px;width:26px;height:26px}
-  .rc-result-val{font-size:1.5rem}
-  .rc-value-input{font-size:1.7rem}
+  .rc-panel{padding:12px 10px 14px}
+  .rc-picker{padding:12px 8px 14px}
+  .rc-dots{gap:8px 5px}
+  .rc-dot{flex-basis:24px;width:24px;height:24px}
+  .rc-value-input{font-size:max(16px,1.7rem)}
+}
+@media (prefers-reduced-motion:reduce){
+  .rc-expand,.rc-panel,.rc-backdrop,.rc-toggle{transition:none}
 }
