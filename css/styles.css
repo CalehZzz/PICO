@@ -2533,11 +2533,22 @@ body.repair-page-open #seoRepairBoot{display:none}
 .repair-public-lead{
   margin:0;font-size:1.05rem;font-weight:700;color:#fff}
 .repair-public-body{padding:26px 26px 28px}
+.repair-public-intro{
+  margin:0 0 16px;font-size:1.02rem;line-height:1.55;font-weight:600;color:var(--g900);max-width:680px}
+.repair-public-points{
+  display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px;padding:0;list-style:none}
+.repair-public-points li{
+  padding:7px 12px;border-radius:999px;background:#f4f4f6;color:var(--g900);
+  font-size:.78rem;font-weight:800;letter-spacing:-.01em}
 .repair-public-section{margin:0 0 18px}
 .repair-public-section h2{
   margin:0 0 6px;font-size:1.05rem;font-weight:800;letter-spacing:-.02em;color:var(--g900)}
 .repair-public-section p{
-  margin:0;font-size:.98rem;line-height:1.55;font-weight:500;color:var(--g700);max-width:640px}
+  margin:0;font-size:.98rem;line-height:1.55;font-weight:500;color:var(--g700);max-width:680px}
+.repair-public-steps{
+  margin:8px 0 0;padding:0 0 0 1.2rem;color:var(--g700);max-width:680px}
+.repair-public-steps li{
+  margin:0 0 6px;font-size:.98rem;line-height:1.5;font-weight:500}
 .repair-public-cta{
   display:inline-flex;align-items:center;justify-content:center;margin-top:6px;
   padding:12px 20px;border-radius:999px;text-decoration:none;

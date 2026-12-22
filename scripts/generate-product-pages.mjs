@@ -303,12 +303,15 @@ function patchRepairHead(html) {
     `\n<article id="seoRepairBoot" class="seo-product-boot" style="max-width:720px;margin:24px auto;padding:0 16px;font-family:system-ui,sans-serif">\n` +
     `  <h1 style="font-size:1.4rem;margin:0 0 8px">Reparación de electrodomésticos y equipos electrónicos</h1>\n` +
     `  <p style="line-height:1.5;color:#333">${esc(REPAIR_DESC)}</p>\n` +
-    `  <h2 style="font-size:1.1rem;margin:16px 0 6px">Qué reparamos</h2>\n` +
-    `  <p style="line-height:1.5;color:#333">Reparamos electrodomésticos y equipos electrónicos.</p>\n` +
-    `  <h2 style="font-size:1.1rem;margin:16px 0 6px">Llegamos a donde estés</h2>\n` +
-    `  <p style="line-height:1.5;color:#333">Llegamos a donde estés.</p>\n` +
-    `  <h2 style="font-size:1.1rem;margin:16px 0 6px">Cómo coordinar</h2>\n` +
-    `  <p style="line-height:1.5;color:#333">Escríbenos por WhatsApp al 7774 3979. Cuéntanos qué equipo es y dónde estás, y coordinamos la visita por ese mismo chat.</p>\n` +
+    `  <p style="line-height:1.5;color:#333">Servicio express de reparación a domicilio en El Salvador. Atendemos electrodomésticos y equipos electrónicos y coordinamos cada visita por WhatsApp.</p>\n` +
+    `  <h2 style="font-size:1.1rem;margin:16px 0 6px">Reparación de electrodomésticos y equipos electrónicos</h2>\n` +
+    `  <p style="line-height:1.5;color:#333">Si un electrodoméstico o un equipo electrónico deja de funcionar, PICO se encarga de la reparación. El servicio cubre ambos tipos de equipo, con atención directa y un solo canal para empezar: el chat de WhatsApp.</p>\n` +
+    `  <h2 style="font-size:1.1rem;margin:16px 0 6px">Servicio express a domicilio</h2>\n` +
+    `  <p style="line-height:1.5;color:#333">Llegamos a donde estés. La reparación se coordina para atenderte en el lugar donde está el equipo, en El Salvador, sin que tengas que llevarlo a otro lado.</p>\n` +
+    `  <h2 style="font-size:1.1rem;margin:16px 0 6px">Cómo pedir el servicio</h2>\n` +
+    `  <p style="line-height:1.5;color:#333">Escríbenos por WhatsApp al 7774 3979. Cuéntanos qué equipo es, indícanos dónde estás y coordinamos la visita por ese mismo chat.</p>\n` +
+    `  <h2 style="font-size:1.1rem;margin:16px 0 6px">Un solo contacto</h2>\n` +
+    `  <p style="line-height:1.5;color:#333">Para pedir información o coordinar la reparación, usa el WhatsApp de PICO: 7774 3979. Ahí se acuerda la visita y se da seguimiento al servicio.</p>\n` +
     `  <p><a href="https://wa.me/50377743979">Más información por WhatsApp</a></p>\n` +
     `</article>\n`;
   out = out.replace('<body data-page="catalog">', `<body data-page="catalog" data-repair-page="1">${boot}`);
