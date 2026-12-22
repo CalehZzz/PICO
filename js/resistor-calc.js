@@ -404,7 +404,9 @@
         '</div>' +
       '</div>';
     const hero = wrap.querySelector('.cat-hero');
-    if (hero && hero.nextSibling) wrap.insertBefore(section, hero.nextSibling);
+    const repair = document.getElementById('repairBanner');
+    const anchor = repair || hero;
+    if (anchor && anchor.nextSibling) wrap.insertBefore(section, anchor.nextSibling);
     else wrap.insertBefore(section, wrap.firstChild);
     bindUI(section);
     render();
