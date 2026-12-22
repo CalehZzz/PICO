@@ -23,6 +23,23 @@ try {
 // Entrega predeterminada: envío a domicilio (sin modal de entrada).
 // Retiro en UDB/CDB pausado por ahora.
 if (typeof updateSucursalBadge === 'function') updateSucursalBadge();
+// Páginas /p/ aún no regeneradas: cargar la calculadora si falta el script.
+(function loadResistorCalcIfNeeded() {
+  try {
+    if (document.body.dataset.page !== 'catalog') return;
+    if (typeof syncResistorCalcAccess === 'function') {
+      syncResistorCalcAccess();
+      return;
+    }
+    if ([].some.call(document.scripts, function (s) { return (s.src || '').indexOf('/js/resistor-calc.js') !== -1; })) return;
+    const s = document.createElement('script');
+    s.src = '/js/resistor-calc.js';
+    s.onload = function () {
+      if (typeof syncResistorCalcAccess === 'function') syncResistorCalcAccess();
+    };
+    document.body.appendChild(s);
+  } catch (_) {}
+})();
 
 // ═══════════════════════════════════════════════════
 //  RETORNO DEL PAGO WOMPI (?pago=ok&order=...)

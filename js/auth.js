@@ -122,6 +122,7 @@ function updateNavAuth() {
     isAdmin ? invBtn.classList.remove('hidden') : invBtn.classList.add('hidden');
     setJuegoVisible(!!isAdmin);
     if (typeof syncQuoteAccess === 'function') syncQuoteAccess();
+    if (typeof syncResistorCalcAccess === 'function') syncResistorCalcAccess();
     // Preview de Descuentos solo para admin
     if (!isAdmin && typeof discountMode !== 'undefined' && discountMode) {
       discountMode = false;
@@ -139,6 +140,7 @@ function updateNavAuth() {
     document.getElementById('inventoryNavBtn').classList.add('hidden');
     setJuegoVisible(false);
     if (typeof syncQuoteAccess === 'function') syncQuoteAccess();
+    if (typeof syncResistorCalcAccess === 'function') syncResistorCalcAccess();
     // Salir del preview de descuentos si ya no hay sesión admin
     if (typeof discountMode !== 'undefined' && discountMode) {
       discountMode = false;
