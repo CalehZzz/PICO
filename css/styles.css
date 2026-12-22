@@ -2320,3 +2320,93 @@ body.holiday-theme .empty-sleigh img{
 @media (max-width:520px){
   .track-type-seg{grid-template-columns:1fr}
 }
+
+/* ── Calculadora de resistencias (utilidad independiente, solo admin) ── */
+.resistor-calc{display:none;margin:0 0 18px}
+body.is-admin .resistor-calc:not(.hidden){display:block}
+.rc-toggle{
+  width:100%;display:flex;align-items:center;gap:10px;text-align:left;
+  padding:10px 12px;border-radius:14px;cursor:pointer;
+  background:#fff;border:1px solid rgba(17,24,39,.08);
+  box-shadow:var(--sh1);font-family:var(--font);
+  transition:border-color .15s var(--ease),box-shadow .15s var(--ease);
+}
+.rc-toggle:hover{border-color:rgba(0,113,227,.22);box-shadow:var(--sh2)}
+.rc-toggle-ico{
+  flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;
+  background:linear-gradient(145deg,var(--b50),var(--s100));color:var(--b600);
+}
+.rc-toggle-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.rc-toggle-txt strong{font-size:.86rem;font-weight:700;color:var(--g900);letter-spacing:-.015em}
+.rc-toggle-txt span{font-size:.72rem;color:var(--g500);font-weight:500}
+.rc-toggle-go{flex:none;font-size:.74rem;font-weight:700;color:var(--b600)}
+.resistor-calc.is-open .rc-toggle{border-radius:14px 14px 0 0;border-bottom-color:transparent}
+.rc-panel{
+  background:#fff;border:1px solid rgba(17,24,39,.08);border-top:none;
+  border-radius:0 0 16px 16px;padding:14px 14px 16px;box-shadow:var(--sh1);
+}
+.rc-modes,.rc-bands-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.rc-mode,.rc-band-btn{
+  border:1px solid rgba(17,24,39,.1);background:var(--g50);color:var(--g700);
+  border-radius:999px;padding:8px 12px;font-family:var(--font);font-size:.78rem;font-weight:700;
+  cursor:pointer;
+}
+.rc-mode.active,.rc-band-btn.active{
+  background:linear-gradient(135deg,var(--b500),var(--b600));color:#fff;border-color:transparent;
+}
+.rc-resistor{
+  display:flex;align-items:center;justify-content:center;gap:0;
+  margin:4px 0 14px;min-height:54px;
+}
+.rc-lead{width:28px;height:3px;background:#9aa0a6;border-radius:2px}
+.rc-body{
+  position:relative;display:flex;align-items:stretch;justify-content:space-evenly;
+  width:min(280px,72vw);height:42px;padding:0 16px;
+  background:linear-gradient(#f3e2c4,#e6d0aa);border-radius:10px;
+  box-shadow:inset 0 0 0 1px rgba(90,60,20,.18),var(--sh1);
+}
+.rc-stripe{width:10px;border-radius:2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.rc-stripe-gap{margin-left:10px}
+.rc-value-row{display:grid;grid-template-columns:1fr 92px;gap:8px}
+.rc-value-input,.rc-unit{margin-bottom:10px;font-size:16px}
+.rc-panel .fselect{font-size:16px}
+.rc-extra-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rc-hint{font-size:.78rem;color:var(--g500);margin:0 0 8px}
+.rc-band-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.rc-band-tab{
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+  min-width:92px;padding:8px 10px;border-radius:12px;cursor:pointer;
+  border:1px solid rgba(17,24,39,.1);background:#fff;font-family:var(--font);
+}
+.rc-band-tab.active{border-color:var(--b500);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
+.rc-swatch{width:100%;height:8px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.rc-band-tab-lbl{font-size:.68rem;font-weight:700;color:var(--g500)}
+.rc-band-tab-col{font-size:.78rem;font-weight:700;color:var(--g900)}
+.rc-palette{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.rc-color{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:999px;
+  border:1px solid rgba(17,24,39,.1);background:#fff;cursor:pointer;
+  font-family:var(--font);font-size:.74rem;font-weight:600;color:var(--g800);
+}
+.rc-color.active{border-color:var(--b500);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
+.rc-color-dot{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.16)}
+.rc-result{
+  background:linear-gradient(135deg,rgba(0,113,227,.05),rgba(138,166,255,.07));
+  border:1px solid rgba(0,113,227,.1);border-radius:14px;padding:12px 14px;
+  margin:0 0 12px;
+}
+.rc-result-val{font-size:1.35rem;font-weight:800;color:var(--g900);letter-spacing:-.03em}
+.rc-result-meta{font-size:.84rem;font-weight:600;color:var(--g600);margin-top:2px}
+.rc-note,.rc-err{font-size:.78rem;margin:8px 0 0;color:var(--g500)}
+.rc-err{color:var(--red);font-weight:600}
+.rc-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.rc-chip{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;
+  background:#fff;border:1px solid rgba(17,24,39,.08);font-size:.7rem;font-weight:600;color:var(--g700);
+}
+.rc-chip i{width:9px;height:9px;border-radius:50%;display:inline-block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+@media(max-width:560px){
+  .rc-toggle-go{display:none}
+  .rc-extra-row{grid-template-columns:1fr}
+  .rc-lead{width:16px}
+}
