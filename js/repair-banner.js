@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════
-// PICO · Anuncio de reparación (solo admins)
+// PICO · Anuncio de reparación (visible para todos)
 // Usa el mismo WhatsApp del pie de página: 7774 3979.
 // ════════════════════════════════════════════════════════════════
 
@@ -8,10 +8,6 @@
 
   const WA_HREF = 'https://wa.me/50377743979';
   const WA_LABEL = '7774 3979';
-
-  function canSee() {
-    return typeof isAdmin !== 'undefined' && !!isAdmin;
-  }
 
   function bannerHtml() {
     return (
@@ -38,9 +34,9 @@
     if (!wrap) return null;
     const el = document.createElement('aside');
     el.id = 'repairBanner';
-    el.className = 'repair-banner hidden';
-    el.hidden = true;
-    el.setAttribute('aria-hidden', 'true');
+    el.className = 'repair-banner';
+    el.hidden = false;
+    el.setAttribute('aria-hidden', 'false');
     el.setAttribute('aria-label', 'Anuncio de reparación');
     el.innerHTML = bannerHtml();
     const hero = wrap.querySelector('.cat-hero');
@@ -54,10 +50,9 @@
   function syncAccess() {
     const el = ensureUI();
     if (!el) return;
-    const ok = canSee();
-    el.classList.toggle('hidden', !ok);
-    el.hidden = !ok;
-    el.setAttribute('aria-hidden', ok ? 'false' : 'true');
+    el.classList.remove('hidden');
+    el.hidden = false;
+    el.setAttribute('aria-hidden', 'false');
   }
 
   root.syncRepairBannerAccess = syncAccess;
