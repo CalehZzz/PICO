@@ -222,6 +222,7 @@ window.addEventListener('popstate', function () {
   if (document.body && document.body.dataset.page && document.body.dataset.page !== 'catalog') return;
   const path = typeof normPath === 'function' ? normPath(location.pathname || '/') : (location.pathname || '/');
   if (path === '/codigo-de-colores-de-resistencias') return;
+  if (path === '/reparacion-de-electrodomesticos') return;
   const slug = productSlugFromLocation();
   if (!slug) {
     const modal = document.getElementById('productDetailModal');

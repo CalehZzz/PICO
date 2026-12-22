@@ -2509,3 +2509,32 @@ body.is-admin .repair-banner:not(.hidden){display:block}
   .repair-banner-copy{padding:20px 16px 18px;max-width:none}
   .repair-banner-cta{width:100%}
 }
+
+/* ── Página pública de reparación ── */
+.repair-public{display:none;padding:26px 22px 40px;max-width:1300px;margin:0 auto}
+body.repair-page-open .repair-public:not(.hidden){display:block}
+.repair-public.hidden{display:none!important}
+body.repair-page-open #page-catalog .catalog-wrap{display:none}
+.repair-public-card{
+  position:relative;overflow:hidden;isolation:isolate;min-height:360px;
+  border-radius:22px;box-shadow:var(--sh2);color:#fff}
+.repair-public-copy{
+  position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;
+  gap:10px;max-width:620px;padding:28px 26px 26px}
+.repair-public-close{
+  align-self:flex-start;margin:0 0 8px;padding:8px 14px;border:none;border-radius:999px;
+  background:rgba(255,255,255,.16);color:#fff;font-family:var(--font);
+  font-size:.8rem;font-weight:700;cursor:pointer}
+.repair-public-close:hover{background:rgba(255,255,255,.24)}
+.repair-public-title{
+  margin:0;font-size:clamp(1.6rem,4vw,2.3rem);font-weight:800;
+  letter-spacing:-.04em;line-height:1.12;color:#fff}
+.repair-public-lead{
+  margin:0;font-size:1.05rem;font-weight:700;color:#fff}
+.repair-public-text{
+  margin:0;font-size:.95rem;line-height:1.5;font-weight:500;color:rgba(255,255,255,.9);max-width:520px}
+@media(max-width:560px){
+  .repair-public{padding:16px 14px 28px}
+  .repair-public-card{min-height:420px;border-radius:18px}
+  .repair-public-copy{padding:20px 16px 18px;max-width:none}
+}

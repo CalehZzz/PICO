@@ -247,11 +247,80 @@ function writeResistorPage(template) {
   fs.writeFileSync(path.join(dir, 'index.html'), patchResistorHead(template));
 }
 
+const REPAIR_PATH = '/reparacion-de-electrodomesticos/';
+const REPAIR_URL = `${SITE}${REPAIR_PATH}`;
+const REPAIR_TITLE = 'Reparación de electrodomésticos · PICO Electrónica';
+const REPAIR_DESC = 'PICO repara electrodomésticos y equipos electrónicos. Llegamos a donde estés en El Salvador. Escríbenos por WhatsApp.';
+
+function patchRepairHead(html) {
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: 'Reparación de electrodomésticos y equipos electrónicos',
+    description: REPAIR_DESC,
+    url: REPAIR_URL,
+    provider: { '@type': 'Organization', name: 'PICO Electrónica', url: SITE },
+    areaServed: { '@type': 'Country', name: 'El Salvador' },
+    serviceType: 'Reparación de electrodomésticos y equipos electrónicos'
+  };
+  let out = html;
+  out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(REPAIR_TITLE)}</title>`);
+  out = out.replace(
+    /<meta name="description" content="[^"]*">/i,
+    `<meta name="description" content="${esc(REPAIR_DESC)}">`
+  );
+  out = out.replace(
+    /<meta name="robots" content="[^"]*">/i,
+    `<meta name="robots" content="index, follow">`
+  );
+  out = out.replace(
+    /<link rel="canonical" href="[^"]*">/i,
+    `<link rel="canonical" href="${esc(REPAIR_URL)}">`
+  );
+  out = out.replace(
+    /<meta property="og:title" content="[^"]*">/i,
+    `<meta property="og:title" content="${esc(REPAIR_TITLE)}">`
+  );
+  out = out.replace(
+    /<meta property="og:description" content="[^"]*">/i,
+    `<meta property="og:description" content="${esc(REPAIR_DESC)}">`
+  );
+  out = out.replace(
+    /<meta property="og:url" content="[^"]*">/i,
+    `<meta property="og:url" content="${esc(REPAIR_URL)}">`
+  );
+  out = out.replace(
+    /<meta name="twitter:title" content="[^"]*">/i,
+    `<meta name="twitter:title" content="${esc(REPAIR_TITLE)}">`
+  );
+  out = out.replace(
+    /<meta name="twitter:description" content="[^"]*">/i,
+    `<meta name="twitter:description" content="${esc(REPAIR_DESC)}">`
+  );
+  const ldBlock = `<script type="application/ld+json">\n${JSON.stringify(jsonLd, null, 2)}\n</script>`;
+  out = out.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/i, ldBlock);
+  const boot =
+    `\n<article id="seoRepairBoot" class="seo-product-boot" style="max-width:720px;margin:24px auto;padding:0 16px;font-family:system-ui,sans-serif">\n` +
+    `  <h1 style="font-size:1.4rem;margin:0 0 8px">Reparación de electrodomésticos y equipos electrónicos</h1>\n` +
+    `  <p style="line-height:1.5;color:#333">${esc(REPAIR_DESC)}</p>\n` +
+    `  <p><a href="https://wa.me/50377743979">Más información por WhatsApp</a></p>\n` +
+    `</article>\n`;
+  out = out.replace('<body data-page="catalog">', `<body data-page="catalog" data-repair-page="1">${boot}`);
+  return out;
+}
+
+function writeRepairPage(template) {
+  const dir = path.join(ROOT, 'reparacion-de-electrodomesticos');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'index.html'), patchRepairHead(template));
+}
+
 function writeSitemap(entries) {
   const today = new Date().toISOString().slice(0, 10);
   const urls = [
     { loc: `${SITE}/`, priority: '1.0', changefreq: 'daily' },
     { loc: RESISTOR_URL, priority: '0.7', changefreq: 'weekly' },
+    { loc: REPAIR_URL, priority: '0.7', changefreq: 'weekly' },
     ...entries.map(e => ({ loc: e.url, priority: '0.8', changefreq: 'daily' }))
   ];
   const body = urls.map(u =>
@@ -350,9 +419,10 @@ async function main() {
   }
 
   writeResistorPage(template);
+  writeRepairPage(template);
   writeSitemap(entries);
   patchHomeCatalogJsonLd(entries);
-  console.log(`Generadas ${entries.length} páginas en /p/, la calculadora pública y sitemap.xml`);
+  console.log(`Generadas ${entries.length} páginas en /p/, la calculadora pública, la página de reparación y sitemap.xml`);
 }
 
 main().catch(err => {
