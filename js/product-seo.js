@@ -9,6 +9,20 @@ const PICO_DEFAULT_DESC =
   'Tienda de componentes electrónicos en El Salvador: resistencias, capacitores, sensores, microcontroladores Arduino, LEDs, módulos y más. Compra en línea con entrega a domicilio o retiro en sucursal.';
 const PICO_DEFAULT_OG_IMAGE = 'https://picosv.com/og-image.png';
 
+/** Logos y decoraciones de temporada no son foto de producto. */
+function isHolidayOrDecorativeAsset(url) {
+  const s = String(url || '').toLowerCase();
+  if (!s) return true;
+  return /\/imagenes\/holiday\//.test(s)
+    || /logo-christmas\.png/.test(s)
+    || /logo-discount\.png/.test(s);
+}
+
+function productOgImage(url) {
+  if (!url || isHolidayOrDecorativeAsset(url)) return PICO_DEFAULT_OG_IMAGE;
+  return url;
+}
+
 let _picoSeoOpening = false;
 let _picoSeoOpenedOnce = false;
 let _picoSeoDefaultHead = null;
@@ -103,7 +117,7 @@ function updateProductDocumentMeta(p) {
   const desc = (p.desc && String(p.desc).trim())
     ? String(p.desc).trim().slice(0, 160)
     : ('Compra ' + (p.name || 'este componente') + ' en PICO Electrónica, El Salvador. Retiro o envío a domicilio.');
-  const img = p.img || PICO_DEFAULT_OG_IMAGE;
+  const img = productOgImage(p.img);
   document.title = title;
   _setMeta('meta[name="description"]', 'content', desc);
   _setMeta('link[rel="canonical"]', 'href', url);

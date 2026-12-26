@@ -76,8 +76,16 @@ async function fetchAllProducts() {
   return docs;
 }
 
+function isHolidayOrDecorativeAsset(url) {
+  const s = String(url || '').toLowerCase();
+  if (!s) return true;
+  return /\/imagenes\/holiday\//.test(s)
+    || /logo-christmas\.png/.test(s)
+    || /logo-discount\.png/.test(s);
+}
+
 function absImg(url) {
-  if (!url) return `${SITE}/og-image.png`;
+  if (!url || isHolidayOrDecorativeAsset(url)) return `${SITE}/og-image.png`;
   if (/^https?:\/\//i.test(url)) return url;
   if (url.startsWith('/')) return SITE + url;
   return SITE + '/' + url;
