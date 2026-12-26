@@ -327,9 +327,10 @@ function goToPage(page) {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   currentPage = Math.min(Math.max(1, page), totalPages);
   _renderVisibleSlice();
-  // Subir al inicio del catálogo al cambiar de página
-  const wrap = document.querySelector('.catalog-wrap');
-  if (wrap) wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // Al cambiar de página, dejar a la vista el primer producto (no el encabezado).
+  const grid = document.getElementById('productsGrid');
+  const first = grid && (grid.firstElementChild || grid);
+  if (first) first.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function _discountTagHtml(pct, size) {
