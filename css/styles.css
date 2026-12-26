@@ -734,7 +734,8 @@ body.discount-mode .pcard-fire-shell .add-btn{
 }
 
 /* ─── PRODUCT GRID (tarjetas recompuestas) ─── */
-.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:22px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:22px;scroll-margin-top:96px}
+.pgrid > :first-child{scroll-margin-top:96px}
 .pcard{background:#fff;border-radius:var(--r);border:1px solid rgba(17,24,39,.05);
   box-shadow:var(--sh1);overflow:hidden;display:flex;flex-direction:column;
   transition:transform .4s var(--spring),box-shadow .4s var(--ease),border-color .3s var(--ease);
