@@ -101,9 +101,9 @@
   }
 
   function defaultBands(count) {
-    if (count === 5) return ['yellow', 'violet', 'black', 'brown', 'brown'];
-    if (count === 6) return ['yellow', 'violet', 'black', 'brown', 'brown', 'brown'];
-    return ['yellow', 'violet', 'red', 'gold'];
+    if (count === 5) return ['brown', 'black', 'black', 'red', 'brown'];
+    if (count === 6) return ['brown', 'black', 'black', 'red', 'brown', 'brown'];
+    return ['brown', 'black', 'orange', 'gold'];
   }
 
   function bandRoles(count) {
@@ -253,7 +253,7 @@
     bands: 4,
     colors: defaultBands(4),
     unit: 'k',
-    valueRaw: '4.7',
+    valueRaw: '10',
     tol: 5,
     ppm: 100,
     activeBand: 0,
@@ -390,7 +390,7 @@
             '</div>' +
             '<div class="rc-readout" id="rcReadout">' +
               '<div class="rc-type" id="rcValueForm">' +
-                '<input id="rcValueInput" class="rc-value-input" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Valor de resistencia" placeholder="4.7">' +
+                '<input id="rcValueInput" class="rc-value-input" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Valor de resistencia" placeholder="10">' +
                 '<div class="rc-units" role="group" aria-label="Unidad">' +
                   '<button type="button" class="rc-unit" data-unit="1">Ω</button>' +
                   '<button type="button" class="rc-unit active" data-unit="k">kΩ</button>' +
